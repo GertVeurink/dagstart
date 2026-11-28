@@ -8352,6 +8352,13 @@ SPELLEN.breakout = {
 
 const FR_N = 11;
 const FR_WATER = [1, 2, 3, 4], FR_WEG = [6, 7, 8, 9];
+/* Zo ver buiten het bord begint en eindigt een rij: de langste stam is vier
+   vakjes. Stond dit op twee, dan verscheen zo'n stam links ineens half in beeld
+   in plaats van dat hij binnen kwam drijven. */
+const FR_RAND = 4;
+/* Zo lang duurt een sprong op het scherm. Waar de kikker staat telt meteen;
+   dit is alleen hoe hij er komt, anders flitst hij van vak naar vak. */
+const FR_SPRONG = 120;
 
 function froggerRij(toeval, rij, water) {
   const richting = rij % 2 ? 1 : -1;
@@ -8365,12 +8372,12 @@ function froggerRij(toeval, rij, water) {
     /* Op het water niet te veel gat, anders is er geen doorkomen aan. */
     x += lengte + (water ? 1.5 + toeval() * 2 : 2.5 + toeval() * 3);
   }
-  return { rij, water, richting, snelheid, dingen, rond: Math.max(FR_N + 3, x), schuif: 0 };
+  return { rij, water, richting, snelheid, dingen, rond: Math.max(FR_N + FR_RAND, x), schuif: 0 };
 }
 
 function froggerPlek(rijdata, ding) {
   const x = (ding.x + rijdata.schuif) % rijdata.rond;
-  return (x < 0 ? x + rijdata.rond : x) - 2;
+  return (x < 0 ? x + rijdata.rond : x) - FR_RAND;
 }
 
 function froggerTempo(t) { return 1 + t.score * .15; }
@@ -8407,9 +8414,10 @@ SPELLEN.frogger = {
       const x = froggerPlek(eerste, d);
       return x < 6.7 && x + d.lengte > 4.3;
     }); i++) eerste.schuif += .5;
-    return { toeval, rijen, x: 5, y: FR_N - 1, score: 0, dood: false };
+    return { toeval, rijen, x: 5, y: FR_N - 1, score: 0, dood: false, sprong: null };
   },
   verder(t, ms) {
+    if (t.sprong && (t.sprong.rest -= ms) <= 0) t.sprong = null;
     const dt = ms / 1000 * froggerTempo(t);
     for (const r of Object.values(t.rijen)) {
       r.schuif = (r.schuif + r.richting * r.snelheid * dt) % r.rond;
@@ -8420,6 +8428,7 @@ SPELLEN.frogger = {
   veeg(t, dx, dy) {
     /* Bij een sprong omhoog of omlaag recht op een vakje landen, ook als de
        stam je net een half vakje had meegenomen. */
+    const vanX = t.x, vanY = t.y;
     if (dy) t.x = Math.round(t.x);
     t.x = Math.max(0, Math.min(FR_N - 1, t.x + dx));
     t.y = Math.max(0, Math.min(FR_N - 1, t.y + dy));
@@ -8427,9 +8436,15 @@ SPELLEN.frogger = {
       t.score++;
       t.x = 5;
       t.y = FR_N - 1;
+      t.sprong = null;
       return null;
     }
-    return froggerCheck(t);
+    /* Onthoud waar hij vandaan kwam; teken() schuift hem daarvandaan naar zijn
+       nieuwe vak. Gaat het mis, dan meteen op de plek waar het misging. */
+    t.sprong = { dx: vanX - t.x, dy: vanY - t.y, rest: FR_SPRONG };
+    const einde = froggerCheck(t);
+    if (einde) t.sprong = null;
+    return einde;
   },
   tik(t) { return this.veeg(t, 0, -1); },
   teken(g, maat, kleur, t) {
@@ -8452,19 +8467,26 @@ SPELLEN.frogger = {
                 d.lengte * vak - vak * .1, vak * (rij.water ? .72 : .64), vak * .2);
       }
     }
+    /* Tijdens een sprong staat hij nog een stukje terug, en is hij heel even
+       groter: zo zie je hem springen en niet verspringen. */
+    const s = t.sprong;
+    const f = s ? Math.max(0, s.rest / FR_SPRONG) : 0;
+    const kx = t.x + (s ? s.dx * f * f : 0), ky = t.y + (s ? s.dy * f * f : 0);
+    const groot = .72 * (1 + .22 * Math.sin(Math.PI * f));
+    const rand = (1 - groot) / 2;
     g.fillStyle = kleur('--accent-ink');
-    rondVak(g, t.x * vak + vak * .14, t.y * vak + vak * .14, vak * .72, vak * .72, vak * .3);
+    rondVak(g, (kx + rand) * vak, (ky + rand) * vak, vak * groot, vak * groot, vak * groot * .42);
     if (t.dood) {
       g.strokeStyle = kleur('--ink');
       g.lineWidth = vak * .1;
       g.beginPath();
-      g.arc((t.x + .5) * vak, (t.y + .5) * vak, vak * .48, 0, Math.PI * 2);
+      g.arc((kx + .5) * vak, (ky + .5) * vak, vak * .48, 0, Math.PI * 2);
       g.stroke();
     }
     g.fillStyle = kleur('--panel');
     for (const ox of [.36, .64]) {
       g.beginPath();
-      g.arc((t.x + ox) * vak, (t.y + .36) * vak, vak * .08, 0, Math.PI * 2);
+      g.arc((kx + ox) * vak, (ky + .36) * vak, vak * .08, 0, Math.PI * 2);
       g.fill();
     }
   },
