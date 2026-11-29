@@ -173,6 +173,51 @@
   .keuze button[aria-pressed="true"] { background: var(--accent-zacht); border-color: var(--accent); color: var(--accent-ink); }
   .keuze button.let[aria-pressed="true"] { background: var(--warm-zacht); border-color: var(--warm); color: var(--warm); }
 
+  /* Ringen en regels op Op Rij (29 november 2026). Elke ring is een ronde
+     toets met dezelfde dikte als de tegels ervoor: een tik drukt hem in, en
+     de ring eromheen loopt vanaf de oude stand vol. Uitleg bij ringBlok(). */
+  .ringen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; }
+  .ringknop { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none;
+    border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink);
+    -webkit-tap-highlight-color: transparent; }
+  .ringknop .ring { position: relative; width: 64px; height: 64px; border-radius: 50%;
+    background: var(--panel-2); box-shadow: var(--toets-op); margin-bottom: 9px;
+    transition: transform .12s ease-out, box-shadow .12s ease-out; }
+  .ringknop:active .ring { transform: translateY(3px); box-shadow: var(--toets-half); }
+  .ringknop.aan .ring { transform: translateY(5px);
+    box-shadow: inset 0 2px 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 1px 0 var(--accent); }
+  .ringknop svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ringknop .baan { fill: none; stroke: var(--line); stroke-width: 5; }
+  .ringknop .vol { fill: none; stroke: var(--olijf); stroke-width: 5; stroke-linecap: round;
+    transition: stroke-dashoffset .5s cubic-bezier(.2,.7,.2,1); }
+  .ringknop.gehaald .vol { stroke: var(--accent); }
+  .ringknop.net .vol { animation: ringvul .7s cubic-bezier(.2,.7,.2,1); }
+  @keyframes ringvul { from { stroke-dashoffset: var(--van); } }
+  .ringknop .kern { position: absolute; inset: 11px; border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 20px; color: var(--accent); }
+  .ringknop.aan .kern { background: var(--accent-zacht); }
+  .ringknop .naam { font-size: 13.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+  .ringknop .stand { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .ringknop.gehaald .stand { color: var(--accent); font-weight: 600; }
+  .ringuitleg { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 12px; }
+
+  .klapvak { margin-bottom: 10px; }
+  .klapregel { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit;
+    padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--ink); cursor: pointer; box-shadow: var(--shadow); }
+  .klapregel .titel { font-weight: 600; font-size: 15px; }
+  .klapregel .kort { flex: 1; min-width: 0; color: var(--ink-2); font-size: 14px; text-align: right;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .klapregel .pijl { color: var(--ink-3); font-size: 20px; line-height: 1; transition: transform .2s; }
+  .klapregel.open .pijl { transform: rotate(90deg); }
+  .klapregel.nadruk { background: var(--warm-zacht); border-color: color-mix(in srgb, var(--warm) 45%, transparent); }
+  .klapregel.nadruk .kort { color: var(--warm); font-weight: 600; }
+  .klapvak.open .klapregel { border-radius: 14px 14px 0 0; box-shadow: none; }
+  .klapvak.open > .panel { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .klapvak.open > .panel > .kop { display: none; }
+  @media (prefers-reduced-motion: reduce) { .ringknop .ring, .ringknop .vol { transition: none; }
+    .ringknop.net .vol { animation: none; } }
+
   /* --- afvalkalender --- */
   .afval-nu { font-size: 16px; font-weight: 600; }
   .afval-nu.straks { color: var(--accent-ink); }
@@ -2148,6 +2193,8 @@ function takenAfVandaag() {
 const ui = {
   tab: 'start',
   blokOpen: {},         // welke briefing-blokken uitgeklapt staan
+  klapOpen: {},         // welke regels op Op Rij openstaan (ringen en regels)
+  ringVan: null,        // [gewoonte, oud deel] zodat de ring vanaf de oude stand volloopt
   oefOpen: {},          // welke oefeningen hun uitleg tonen
   setPas: null,         // de set waarvan je gewicht of aantal aan het bijstellen bent
   kopOpen: {},          // welke tussenkopjes binnen een blok open staan
@@ -3681,92 +3728,139 @@ function tekenVandaag() {
   const jarig = jarigVandaagTekst();
   if (jarig) doel.appendChild(el('div', { class: 'jarig-nu', tekst: '🎂 ' + jarig }));
 
-  /* --- de vinkjes van vandaag --- */
-  const tegels = el('div', { class: 'tegels' });
-  for (const g of GEWOONTES.filter(x => x.tegel)) {
-    /* De tegel Training vinkt niets zelf aan: welke training het was (Kracht
-       A, Kracht B of Lopen) kies je op het scherm Training, dus daar brengt een
-       tik je heen. Hij staat aan zodra er vandaag een is afgevinkt. */
-    tegels.appendChild(el('button', {
-      class: 'tegel' + netGetikt('tegel:' + g.id),
-      'aria-pressed': gedaanOp(nu, g) ? 'true' : 'false',
-      onclick: () => {
-        if (g.uitTraining) { ui.tab = 'training'; tekenAlles(); window.scrollTo(0, 0); return; }
-        const r = dag(nu, true);
-        r[g.id] = !r[g.id];
-        if (r[g.id]) ui.net = 'tegel:' + g.id;
-        bewaar();
-        tekenVandaag();
-      },
-    }, [el('span', { class: 'bol' }), el('span', { tekst: g.kort })]));
-  }
+  /* ---------- Op Rij als ringen en regels (29 november 2026) ----------
+     Gert vond dit blad "veel info op één blad" en koos uit drie schetsen
+     voor B. De vinkjes van vandaag en de stand van de week stonden er twee
+     keer: als tegels bij Vandaag en als bolletjes bij Deze week. Nu is het
+     één blok met een ring per gewoonte: het vinkje in het midden is vandaag,
+     de ring eromheen hoe ver je deze week bent. Daaronder de taken, en wat
+     niet elke dag telt (de challenge, wegen, de bak) als een smalle regel
+     die openklapt. Alles van vroeger is er nog; het staat alleen anders.
 
-  const etenKeuze = el('div', { class: 'keuze' });
-  /* "Wel zoogdier" is er op 1 november 2026 uit; dat eet Gert niet meer. De
-     twee die overblijven zijn allebei iets om te kiezen in plaats van iets om
-     te bekennen, en daarmee is het rode knopje ook niet meer nodig. */
-  const etenOpties = [
-    { id: 'veg',  naam: 'Vegetarisch' },
-    { id: 'geen', naam: 'Geen zoogdier' },
-  ];
-  for (const o of etenOpties) {
-    etenKeuze.appendChild(el('button', {
-      class: netGetikt('eten:' + o.id).trim(),
-      'aria-pressed': d.eten === o.id ? 'true' : 'false',
-      tekst: o.naam,
-      onclick: () => {
-        const r = dag(nu, true);
-        r.eten = (r.eten === o.id) ? null : o.id;
-        if (r.eten) ui.net = 'eten:' + o.id;
-        bewaar();
-        tekenVandaag();
-      },
-    }));
-  }
-
-  /* Moet de bak vandaag of morgen aan de weg, dan staat dat bovenaan: dat is
-     het enige op dit scherm met een deadline die vanavond afloopt. Anders
-     hangt het onderaan bij de taken, waar het hoort. */
+     Wat dringt, staat bovenaan: de bak die vandaag of morgen aan de weg moet,
+     en het wegen als dat vandaag nog niet gebeurd is (dat was het duwtje van
+     het oude blok Meten). */
   const afvalkaart = tekenAfval();
   const afvalDringt = afvalkaart && afvalkaart.dataset.dringt === '1';
-  if (afvalDringt) doel.appendChild(afvalkaart);
-
-  /* De challenge bovenaan zolang hij loopt: dat is deze maand het eerste wat je
-     wilt zien. Buiten november geeft dit niets terug en is het scherm als altijd. */
-  const uitdaging = tekenUitdaging();
-  if (uitdaging) doel.appendChild(uitdaging);
-
   const meting = tekenMeting();
-  if (meting) doel.appendChild(meting);
+  const gewogen = !!(metingVanDag(nu) && metingVanDag(nu).gewicht != null);
+  const uitdaging = tekenUitdaging();
 
-  doel.appendChild(paneel('Vandaag', langeDatum(nu), [
-    tegels,
-    el('div', { class: 'rij-titel', tekst: 'Gegeten' }),
-    etenKeuze,
-  ]));
+  if (afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart, true));
+  if (meting && !gewogen) doel.appendChild(klapRegel('meten', 'Wegen', 'vandaag nog niet', meting, true));
 
-  /* --- hoe de week ervoor staat --- */
-  const maandag = maandagVan(nu);
-  const lijst = el('ul', { class: 'week' });
-  for (const g of GEWOONTES) {
-    const aantal = telWeek(maandag, g);
-    const dl = doelVan(g);
-    const t = tellingTekst(aantal, dl, g.soort);
-    lijst.appendChild(el('li', null, [
-      el('div', { class: 'naam', tekst: g.naam }),
-      stippenRij(aantal, dl, g.soort),
-      el('div', { class: 'telling ' + t.klasse, tekst: t.tekst }),
-    ]));
-  }
-
-  doel.appendChild(paneel('Deze week', 'week ' + weekVan(nu).split('-W')[1], [lijst]));
-
-  if (afvalkaart && !afvalDringt) doel.appendChild(afvalkaart);
-
-  /* --- de taken --- */
+  doel.appendChild(ringBlok(nu, d));
   doel.appendChild(tekenTaken());
 
+  if (uitdaging) doel.appendChild(klapRegel('uitdaging', UITDAGING.naam, uitdagingKort(), uitdaging));
+  if (meting && gewogen) doel.appendChild(klapRegel('meten', 'Wegen', metingKort(), meting));
+  if (afvalkaart && !afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart));
+
   doel.appendChild(tekenVerjaardagen());
+}
+
+/* Een smalle regel die openklapt tot het volledige blok van vroeger. Welke
+   open staan, onthoudt `ui.klapOpen` zolang de app open is; bij opnieuw
+   openen is alles weer dicht, zodat het blad kort begint. `nadruk` geeft de
+   regel de warme kleur: iets dat vandaag nog moet. */
+function klapRegel(sleutel, titel, kort, blok, nadruk) {
+  const open = !!ui.klapOpen[sleutel];
+  const knop = el('button', { type: 'button', class: 'klapregel' + (nadruk ? ' nadruk' : '') + (open ? ' open' : ''),
+    'aria-expanded': String(open),
+    onclick: () => { ui.klapOpen[sleutel] = !open; herteken(tekenVandaag, 'klap:' + sleutel); } }, [
+    el('span', { class: 'titel', tekst: titel }),
+    el('span', { class: 'kort', tekst: kort }),
+    el('span', { class: 'pijl', 'aria-hidden': 'true', tekst: '›' }),
+  ]);
+  knop.dataset.sleutel = 'klap:' + sleutel;
+  return el('div', { class: 'klapvak' + (open ? ' open' : '') }, open ? [knop, blok] : [knop]);
+}
+
+function uitdagingKort() {
+  const nu = vandaag();
+  const gedaan = uitdagingGedaan();
+  const verwacht = Math.round(Number(nu.slice(8)) / Number(UITDAGING.tot.slice(8)) * UITDAGING.doel);
+  const verschil = gedaan - verwacht;
+  return gedaan + ' van ' + UITDAGING.doel + ' · ' +
+    (verschil === 0 ? 'op schema' : verschil > 0 ? verschil + ' voor' : -verschil + ' achter');
+}
+
+function metingKort() {
+  const m = metingVanDag(vandaag());
+  let buikDeze = false;
+  for (const p of reeksVan('buik')) if (p[0] >= maandagVan(vandaag())) buikDeze = true;
+  return nl(m.gewicht) + ' kg' + (buikDeze ? '' : ' · buik nog meten');
+}
+
+function afvalKort() {
+  const a = (briefing && briefing.afval || []).find(x => dagenTot(x.datum) >= 0);
+  if (!a) return '';
+  const n = dagenTot(a.datum);
+  return a.naam + ' ' + (n === 0 ? 'vandaag' : n === 1 ? 'morgen' : korteDatum(a.datum));
+}
+
+/* Het blok met de ringen. Training brengt je naar het scherm Training (welke
+   van de drie het was kies je daar). Vegetarisch en Geen zoogdier sluiten
+   elkaar uit, zoals bij het oude Gegeten; Geen zoogdier heeft geen weekdoel
+   en dus geen ring, alleen het vinkje van vandaag.
+
+   Tik je iets aan, dan loopt de ring vanaf waar hij stond vol naar de nieuwe
+   stand: `ui.ringVan` onthoudt het oude stuk tot het opnieuw tekenen. */
+const RING_OMTREK = 2 * Math.PI * 25;
+function ringBlok(nu, d) {
+  const maandag = maandagVan(nu);
+  const knoppen = [];
+  const ring = (sleutel, naam, gedaan, aantal, doelAantal, actie) => {
+    const deel = doelAantal ? Math.min(1, aantal / doelAantal) : 0;
+    const gehaald = doelAantal && aantal >= doelAantal;
+    const net = netGetikt('ring:' + sleutel);
+    const van = ui.ringVan && ui.ringVan[0] === sleutel ? ui.ringVan[1] : null;
+    if (net) ui.ringVan = null;
+    const boog = doelAantal
+      ? '<circle class="vol" cx="30" cy="30" r="25" stroke-dasharray="' + RING_OMTREK.toFixed(1) +
+        '" stroke-dashoffset="' + (RING_OMTREK * (1 - deel)).toFixed(1) + '"' +
+        (net && van != null ? ' style="--van:' + (RING_OMTREK * (1 - van)).toFixed(1) + '"' : '') + '/>'
+      : '';
+    const knop = el('button', { type: 'button',
+      class: 'ringknop' + (gedaan ? ' aan' : '') + (gehaald ? ' gehaald' : '') + net,
+      'aria-pressed': String(gedaan),
+      'aria-label': naam + (doelAantal ? ', ' + aantal + ' van ' + doelAantal + ' deze week' : ''),
+      onclick: () => { ui.ringVan = [sleutel, deel]; actie(); } });
+    knop.innerHTML = '<span class="ring"><svg viewBox="0 0 60 60" aria-hidden="true">' +
+      '<circle class="baan" cx="30" cy="30" r="25"/>' + boog + '</svg>' +
+      '<span class="kern">' + (gedaan ? '&#10003;' : '') + '</span></span>' +
+      '<span class="naam"></span><span class="stand"></span>';
+    knop.querySelector('.naam').textContent = naam;
+    knop.querySelector('.stand').textContent = doelAantal
+      ? aantal + ' van ' + doelAantal + (gehaald ? ' ✓' : '') : 'vandaag';
+    knoppen.push(knop);
+  };
+
+  for (const g of GEWOONTES) {
+    const gedaan = gedaanOp(nu, g);
+    ring(g.id, g.kort || g.naam, gedaan, telWeek(maandag, g), doelVan(g), () => {
+      if (g.uitTraining) { ui.tab = 'training'; tekenAlles(); window.scrollTo(0, 0); return; }
+      const r = dag(nu, true);
+      if (g.uitEten) r.eten = r.eten === g.uitEten ? null : g.uitEten;
+      else r[g.id] = !r[g.id];
+      if (gedaanOp(nu, g)) ui.net = 'ring:' + g.id;
+      bewaar();
+      tekenVandaag();
+    });
+  }
+  ring('geen', 'Geen zoogdier', d.eten === 'geen', 0, 0, () => {
+    const r = dag(nu, true);
+    r.eten = r.eten === 'geen' ? null : 'geen';
+    if (r.eten) ui.net = 'ring:geen';
+    bewaar();
+    tekenVandaag();
+  });
+
+  return paneel('Vandaag en deze week', langeDatum(nu), [
+    el('div', { class: 'ringen' }, knoppen),
+    el('div', { class: 'ringuitleg', tekst: 'Het vinkje is vandaag, de ring deze week (week ' +
+      weekVan(nu).split('-W')[1] + ').' }),
+  ]);
 }
 
 /* ---------- verjaardagen ----------------------------------------------
@@ -5981,10 +6075,18 @@ window.addEventListener('scroll', luchtBijScrollen, { passive: true });
    trillende hand geen trillend beeld geeft.
 
    Op een iPhone mag een pagina de beweging pas lezen na toestemming, en die
-   vraag mag alleen na een tik. Daarom: tik één keer op de lucht. Zegt Gert
-   nee, dan wordt het niet opnieuw gevraagd (`kantelen` in st). Op de
-   computer volgt het de muis boven de lucht. */
-const kantel = { x: 0, y: 0, dx: 0, dy: 0, raam: false, basis: null, luistert: false };
+   vraag mag alleen na een tik. Daarom: tik op de foto zelf (niet op de
+   koppen of een knop; die doen hun eigen ding). Zegt Gert nee, dan wordt het
+   niet opnieuw gevraagd (`kantelen` in st). Op de computer volgt het de muis
+   boven de lucht.
+
+   **Vanzelf bewegen (29 november 2026).** iOS onthoudt die toestemming niet
+   voor een webapp: na elke herstart vroeg hij het opnieuw, en Gert vond dat
+   lastig. Daarom drijft het beeld nu ook zonder sensor: heel langzaam heen en
+   weer, in twee tempo's die niet samenvallen, zodat het nooit als een lus
+   voelt. Komen er echte kantelgegevens binnen (na een tik op de foto, of op
+   Android), of beweegt de muis erover, dan neemt dat het over. */
+const kantel = { x: 0, y: 0, dx: 0, dy: 0, raam: false, basis: null, luistert: false, muisTot: 0 };
 function kantelNaar(x, y) {
   kantel.dx = Math.max(-1, Math.min(1, x));
   kantel.dy = Math.max(-1, Math.min(1, y));
@@ -6026,14 +6128,29 @@ function vraagKantelen() {
 }
 /* Telefoons die geen toestemming vragen (Android) luisteren meteen. */
 if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') luisterKantelen();
-document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lucht')) vraagKantelen(); });
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('.lucht') &&
+      !e.target.closest('.omslag-koppen, button, a')) vraagKantelen();
+});
 document.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || kantel.luistert && kantel.basis) return;
+  kantel.muisTot = Date.now() + 3000;
   const lucht = e.target.closest && e.target.closest('.lucht, .startkaart.briefing');
   if (!lucht) { if (kantel.dx || kantel.dy) kantelNaar(0, 0); return; }
   const r = document.querySelector('.lucht').getBoundingClientRect();
   kantelNaar(((e.clientX - r.left) / r.width - .5) * 2, ((e.clientY - r.top) / r.height - .5) * 2);
 }, { passive: true });
+
+/* Het vanzelf drijven: elke tiende seconde een nieuw doel op twee trage
+   golven (periode zo'n 23 en 31 seconden). kantelStap() schuift er
+   vloeiend naartoe. Niets op een ander scherm, op de achtergrond, bij
+   "minder beweging", of zolang de sensor of de muis het werk doet. */
+setInterval(() => {
+  if (document.hidden || document.body.dataset.scherm !== 'start' || rustigAan()) return;
+  if ((kantel.luistert && kantel.basis) || Date.now() < kantel.muisTot) return;
+  const t = Date.now() / 1000;
+  kantelNaar(.6 * Math.sin(t * 2 * Math.PI / 23), .45 * Math.sin(t * 2 * Math.PI / 31 + 1.3));
+}, 100);
 
 /* De smalle lucht bovenin elk scherm behalve het startscherm (22 november
    2026). Eén element in <main> en niet in elk scherm apart: de schermen
