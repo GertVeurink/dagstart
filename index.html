@@ -48,7 +48,16 @@
     --serif: ui-serif, "New York", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
     --radius: 14px;   /* was 10; ronder sinds 22 november 2026, zoals het startscherm */
     --shadow: 0 1px 2px rgba(30,28,24,.06), 0 4px 14px rgba(30,28,24,.05);
-    --tegel-rand: #cdc5ae;      /* de zijkant van een tegel: hij staat op het scherm */
+    /* De toetsen: zijkant, lichtrandje bovenop en een zachte schaduw op de
+       "tafel" eronder. Sterkte 2 uit drie, Gerts keuze op 29 november 2026:
+       de eerste versie (alleen een dun randje) viel op de telefoon nauwelijks
+       op. De twee samengestelde waarden rekenen met de kleuren hierboven, en
+       pakken in de donkere stand vanzelf de donkere. */
+    --tegel-rand: #b3a98d;
+    --toets-licht: rgba(255,255,255,.75);
+    --toets-grond: rgba(40,35,20,.18);
+    --toets-op: inset 0 1px 0 var(--toets-licht), 0 6px 0 var(--tegel-rand), 0 8px 8px var(--toets-grond);
+    --toets-half: inset 0 1px 0 var(--toets-licht), 0 3px 0 var(--tegel-rand), 0 4px 5px var(--toets-grond);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -60,7 +69,7 @@
       --warm: #e0a94f; --warm-zacht: #352d16;
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
-      --tegel-rand: #0e110d;
+      --tegel-rand: #080a07; --toets-licht: rgba(255,255,255,.07); --toets-grond: rgba(0,0,0,.45);
     }
   }
   :root[data-theme="dark"] {
@@ -72,7 +81,7 @@
       --warm: #e0a94f; --warm-zacht: #352d16;
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
-      --tegel-rand: #0e110d;
+      --tegel-rand: #080a07; --toets-licht: rgba(255,255,255,.07); --toets-grond: rgba(0,0,0,.45);
   }
 
   * { box-sizing: border-box; }
@@ -137,17 +146,18 @@
      hij alvast half, dan voelt de tik als indrukken. De ruimte voor de
      zijkant zit in de marge, anders schuift de rij eronder mee. */
   .tegel, .keuze button {
-    box-shadow: 0 5px 0 var(--tegel-rand);
-    margin-bottom: 5px;
+    box-shadow: var(--toets-op);
+    margin-bottom: 8px;
     transition: transform .12s ease-out, box-shadow .12s ease-out, background-color .12s, color .12s;
     -webkit-tap-highlight-color: transparent;
   }
-  .tegel:active, .keuze button:active { transform: translateY(2px); box-shadow: 0 3px 0 var(--tegel-rand); }
+  .tegel:active, .keuze button:active { transform: translateY(3px); box-shadow: var(--toets-half); }
   .tegel[aria-pressed="true"], .keuze button[aria-pressed="true"] {
-    transform: translateY(4px); box-shadow: 0 1px 0 var(--accent);
+    transform: translateY(5px);
+    box-shadow: inset 0 2px 3px color-mix(in srgb, var(--accent) 25%, transparent), 0 1px 0 var(--accent);
   }
   /* Alleen de toets die je net indrukte zakt zichtbaar in; zie netGetikt(). */
-  @keyframes indrukken { from { transform: translateY(0); box-shadow: 0 5px 0 var(--tegel-rand); } }
+  @keyframes indrukken { from { transform: translateY(0); box-shadow: var(--toets-op); } }
   .net { animation: indrukken .16s ease-out; }
   @media (prefers-reduced-motion: reduce) {
     .tegel, .keuze button, .setvink { transition: none; }
@@ -1307,14 +1317,14 @@
      marge af, zodat de regel even hoog blijft. Ingedrukt houdt hij een randje
      in een donkerder accent. */
   .setvink {
-    margin-bottom: 7px; box-shadow: 0 4px 0 var(--tegel-rand);
+    margin-bottom: 9px; box-shadow: var(--toets-op);
     transition: transform .1s ease-out, box-shadow .1s ease-out;
     -webkit-tap-highlight-color: transparent;
   }
-  .setvink:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--tegel-rand); }
+  .setvink:active { transform: translateY(3px); box-shadow: var(--toets-half); }
   .setrij.af .setvink {
-    transform: translateY(3px);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000);
+    transform: translateY(5px);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,.25), 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000);
   }
   /* Aanpassen: geen toetsenbord maar min en plus. Een toetsenbord dekt het
      halve scherm af en vraagt een droge vingertop; twee grote knoppen niet.
@@ -1380,11 +1390,12 @@
      kleur van Begin en Start: zo zie je aan de knop of je aan het werk bent
      of uitrust. De klok tijdens een set is donker, die van de rust groen. */
   .rustknop {
-    box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 65%, #000);
-    margin-bottom: 4px; transition: transform .1s ease-out, box-shadow .1s ease-out;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 0 color-mix(in srgb, var(--accent) 65%, #000),
+                0 8px 8px var(--toets-grond);
+    margin-bottom: 8px; transition: transform .1s ease-out, box-shadow .1s ease-out;
     -webkit-tap-highlight-color: transparent;
   }
-  .rustknop:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000); }
+  .rustknop:active { transform: translateY(5px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000); }
   .rustknop.klaarknop {
     background: var(--panel-2); color: var(--accent-ink); border: 2px solid var(--accent);
   }
