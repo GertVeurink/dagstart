@@ -1203,6 +1203,12 @@
   .oud { margin: 0 0 14px; padding: 11px 13px; border-radius: var(--radius);
          background: var(--warm-zacht); border-left: 3px solid var(--warm);
          font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+  /* De smalle lucht bovenin valt met opzet 18 pixels over het eerste vak.
+     Een vak dat zelf geen `position` heeft, schuift daar dan onderdoor, en
+     dan valt de bovenste regel weg ("Je rondje van vandaag" was op 29
+     november 2026 afgeknepen). Daarom krijgt alles op Op Rij een positie; dan
+     ligt het vak bovenop de lucht. Bij de verjaardag stond dit al apart. */
+  #tab-vandaag > * { position: relative; }
   .slim { margin: 0 0 14px; padding: 11px 13px; border-radius: var(--radius);
           background: var(--panel); border-left: 3px solid var(--accent); }
   .slim p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
