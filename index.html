@@ -56,6 +56,7 @@
     --tegel-rand: #b3a98d;
     --toets-licht: rgba(255,255,255,.75);
     --toets-grond: rgba(40,35,20,.18);
+    --glas-rand: rgba(255,255,255,.55); --glas-glans: rgba(255,255,255,.42); --glas-schaduw: rgba(0,0,0,.16);
     --toets-op: inset 0 1px 0 var(--toets-licht), 0 6px 0 var(--tegel-rand), 0 8px 8px var(--toets-grond);
     --toets-half: inset 0 1px 0 var(--toets-licht), 0 3px 0 var(--tegel-rand), 0 4px 5px var(--toets-grond);
   }
@@ -70,6 +71,7 @@
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
       --tegel-rand: #080a07; --toets-licht: rgba(255,255,255,.07); --toets-grond: rgba(0,0,0,.45);
+      --glas-rand: rgba(255,255,255,.14); --glas-glans: rgba(255,255,255,.1); --glas-schaduw: rgba(0,0,0,.35);
     }
   }
   :root[data-theme="dark"] {
@@ -82,6 +84,7 @@
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
       --tegel-rand: #080a07; --toets-licht: rgba(255,255,255,.07); --toets-grond: rgba(0,0,0,.45);
+      --glas-rand: rgba(255,255,255,.14); --glas-glans: rgba(255,255,255,.1); --glas-schaduw: rgba(0,0,0,.35);
   }
 
   * { box-sizing: border-box; }
@@ -688,6 +691,35 @@
     background: color-mix(in srgb, var(--panel) 88%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
     border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
+
+  /* ---------- Kantelen: glas over de lucht (29 november 2026) ----------
+     Gert koos uit acht schetsen voor "glas over een foto, met een beetje
+     lagen in de lucht". Kantel je de telefoon, dan schuift de foto een paar
+     pixels de andere kant op dan de tekst, en kantelt de briefingkaart licht
+     mee met een glansplek die over het glas loopt. Zo lijkt er ruimte te
+     zitten tussen de foto, de tekst en het glas.
+
+     kantelen() zet --kx en --ky (van -1 tot 1) op #tab-start; staat de
+     telefoon stil, dan zakken ze vanzelf terug naar 0. Op de computer volgt
+     het de muis. De foto is iets groter geschaald (1.08) zodat er bij het
+     schuiven geen rand zichtbaar wordt. */
+  .lucht img, .lucht video {
+    transform: translate3d(calc(var(--kx, 0) * -10px),
+                           calc(var(--scroll, 0px) * .45 + var(--ky, 0) * -7px), 0) scale(1.08); }
+  .luchttekst { transform: translate3d(calc(var(--kx, 0) * 4px),
+                                       calc(var(--scroll, 0px) * .2 + var(--ky, 0) * 3px), 0); }
+  .zonneboog { transform: translate3d(calc(var(--kx, 0) * 4px), calc(var(--ky, 0) * 3px), 0); }
+  .start > .startkaart.briefing {
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    box-shadow: inset 0 1px 0 var(--glas-rand), 0 14px 34px var(--glas-schaduw);
+    transform: perspective(900px) rotateX(calc(var(--ky, 0) * -3deg)) rotateY(calc(var(--kx, 0) * 4deg));
+    transform-origin: 50% 0; }
+  .start > .startkaart.briefing::before { content: ''; position: absolute; inset: 0; z-index: -1;
+    border-radius: inherit; pointer-events: none;
+    background: radial-gradient(90% 70% at calc(30% + var(--kx, 0) * 40%) calc(-10% + var(--ky, 0) * 30%),
+                var(--glas-glans), transparent 70%); }
+  body.avond[data-scherm="start"] { --glas-rand: rgba(255,255,255,.18); --glas-glans: rgba(255,255,255,.12);
+    --glas-schaduw: rgba(0,0,0,.35); }
 
   /* Geen gekleurd streepje meer aan de kaarten op dit scherm: dat was het
      meest "zelfgemaakte" aan de hele app. De kleur zit nu in wat ertoe doet
@@ -1841,7 +1873,7 @@ let opslagWerkt = true;
 function leeg() {
   return { versie: 1, taken: [], dagen: {}, doelen: Object.assign({}, STANDAARD_DOELEN),
            bewaard: [], gevierd: [], dossiers: [], metingen: {}, laatsteKopie: null,
-           meldingGezien: null, beslisboek: {}, verjaardagen: [] };
+           meldingGezien: null, beslisboek: {}, verjaardagen: [], kantelen: null };
 }
 
 /* Elk veld hier moet ook in leeg() staan, en andersom.
@@ -1870,6 +1902,7 @@ function vormGoed() {
   if (typeof st.meldingGezien !== 'string') st.meldingGezien = null;
   if (!st.beslisboek || typeof st.beslisboek !== 'object' || Array.isArray(st.beslisboek)) st.beslisboek = {};
   if (!Array.isArray(st.verjaardagen)) st.verjaardagen = [];
+  if (st.kantelen !== 'ja' && st.kantelen !== 'nee') st.kantelen = null;
 }
 
 function laad() {
@@ -5610,6 +5643,71 @@ function luchtBijScrollen() {
   });
 }
 window.addEventListener('scroll', luchtBijScrollen, { passive: true });
+
+/* Kantelen (29 november 2026): de lucht en het glas bewegen een fractie mee
+   met hoe je de telefoon houdt. De opmaak staat bij "Kantelen: glas over de
+   lucht"; hier worden alleen --kx en --ky gezet.
+
+   Het meet de verandering, niet de stand: wie de telefoon schuin in bed
+   houdt, ziet anders alles scheef. De ruststand (basis) loopt langzaam mee,
+   dus houd je hem stil, dan zakt het beeld in een paar seconden terug naar
+   het midden. Elk beeldje schuift het een stukje naar het doel, zodat een
+   trillende hand geen trillend beeld geeft.
+
+   Op een iPhone mag een pagina de beweging pas lezen na toestemming, en die
+   vraag mag alleen na een tik. Daarom: tik één keer op de lucht. Zegt Gert
+   nee, dan wordt het niet opnieuw gevraagd (`kantelen` in st). Op de
+   computer volgt het de muis boven de lucht. */
+const kantel = { x: 0, y: 0, dx: 0, dy: 0, raam: false, basis: null, luistert: false };
+function kantelNaar(x, y) {
+  kantel.dx = Math.max(-1, Math.min(1, x));
+  kantel.dy = Math.max(-1, Math.min(1, y));
+  if (!kantel.raam) { kantel.raam = true; requestAnimationFrame(kantelStap); }
+}
+function kantelStap() {
+  kantel.raam = false;
+  const vak = document.getElementById('tab-start');
+  if (!vak || document.body.dataset.scherm !== 'start' || rustigAan()) return;
+  kantel.x += (kantel.dx - kantel.x) * .12;
+  kantel.y += (kantel.dy - kantel.y) * .12;
+  vak.style.setProperty('--kx', kantel.x.toFixed(3));
+  vak.style.setProperty('--ky', kantel.y.toFixed(3));
+  if (Math.abs(kantel.dx - kantel.x) > .002 || Math.abs(kantel.dy - kantel.y) > .002) {
+    kantel.raam = true; requestAnimationFrame(kantelStap);
+  }
+}
+function opKantelen(e) {
+  if (e.beta == null || e.gamma == null || document.body.dataset.scherm !== 'start') return;
+  if (!kantel.basis) kantel.basis = { b: e.beta, g: e.gamma };
+  kantel.basis.b += (e.beta - kantel.basis.b) * .03;
+  kantel.basis.g += (e.gamma - kantel.basis.g) * .03;
+  kantelNaar((e.gamma - kantel.basis.g) / 14, (e.beta - kantel.basis.b) / 14);
+}
+function luisterKantelen() {
+  if (kantel.luistert) return;
+  kantel.luistert = true;
+  window.addEventListener('deviceorientation', opKantelen);
+}
+function vraagKantelen() {
+  const D = window.DeviceOrientationEvent;
+  if (!D || kantel.luistert || st.kantelen === 'nee') return;
+  if (typeof D.requestPermission !== 'function') { luisterKantelen(); return; }
+  D.requestPermission().then(antwoord => {
+    if (antwoord === 'granted') { luisterKantelen(); st.kantelen = 'ja'; }
+    else st.kantelen = 'nee';
+    bewaar();
+  }).catch(() => {});
+}
+/* Telefoons die geen toestemming vragen (Android) luisteren meteen. */
+if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') luisterKantelen();
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lucht')) vraagKantelen(); });
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || kantel.luistert && kantel.basis) return;
+  const lucht = e.target.closest && e.target.closest('.lucht, .startkaart.briefing');
+  if (!lucht) { if (kantel.dx || kantel.dy) kantelNaar(0, 0); return; }
+  const r = document.querySelector('.lucht').getBoundingClientRect();
+  kantelNaar(((e.clientX - r.left) / r.width - .5) * 2, ((e.clientY - r.top) / r.height - .5) * 2);
+}, { passive: true });
 
 /* De smalle lucht bovenin elk scherm behalve het startscherm (22 november
    2026). Eén element in <main> en niet in elk scherm apart: de schermen
