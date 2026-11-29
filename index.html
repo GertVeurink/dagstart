@@ -491,6 +491,17 @@
   .tb-uitleg i.half { opacity: .36; }
   .tb-uitleg i.loopt { background: var(--accent-zacht); box-shadow: inset 0 0 0 1px var(--accent); }
 
+  /* Lopen op Terugblik: de doorgetrokken lijn is een verwachting, dus
+     gestippeld en lichter. */
+  .tb-lijn.verwacht { stroke-dasharray: 2 5; opacity: .6; }
+  /* Week voor week als regels die openklappen (zie tbWeekRegel). Binnen een
+     paneel, dus zonder eigen schaduw en wat platter dan op Op Rij. */
+  .tbweekvak { margin-bottom: 8px; }
+  .tbweekvak .klapregel { box-shadow: none; background: var(--panel-2); padding: 11px 12px; }
+  .tbweekvak.open .klapregel { border-radius: 14px 14px 0 0; }
+  .tbweekdetail { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px;
+    padding: 4px 12px 8px; }
+  .tbweekdata { font-size: 12px; color: var(--ink-3); padding: 6px 0 2px; }
   .tb-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .tb-duo .panel { min-width: 0; }
   .tb-klein svg { display: block; width: 100%; height: 76px; overflow: visible; }
@@ -1207,8 +1218,11 @@
      Een vak dat zelf geen `position` heeft, schuift daar dan onderdoor, en
      dan valt de bovenste regel weg ("Je rondje van vandaag" was op 29
      november 2026 afgeknepen). Daarom krijgt alles op Op Rij een positie; dan
-     ligt het vak bovenop de lucht. Bij de verjaardag stond dit al apart. */
-  #tab-vandaag > * { position: relative; }
+     ligt het vak bovenop de lucht. Bij de verjaardag stond dit al apart.
+     Op elk scherm, want Terugblik had hetzelfde. Met :where, zodat het geen
+     gewicht heeft: een vak dat zelf een positie kiest (zoals de balk onderin
+     bij Training, die vast staat) houdt die. */
+  :where([id^="tab-"]) > * { position: relative; }
   .slim { margin: 0 0 14px; padding: 11px 13px; border-radius: var(--radius);
           background: var(--panel); border-left: 3px solid var(--accent); }
   .slim p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
@@ -2200,6 +2214,7 @@ const ui = {
   tab: 'start',
   blokOpen: {},         // welke briefing-blokken uitgeklapt staan
   klapOpen: {},         // welke regels op Op Rij openstaan (ringen en regels)
+  tbWeekOpen: {},       // welke weken op Terugblik openstaan
   ringVan: null,        // [gewoonte, oud deel] zodat de ring vanaf de oude stand volloopt
   oefOpen: {},          // welke oefeningen hun uitleg tonen
   setPas: null,         // de set waarvan je gewicht of aantal aan het bijstellen bent
@@ -4797,6 +4812,117 @@ function tbTakenPaneel(begin, nu) {
   ]);
 }
 
+/* Lopen op Terugblik (29 november 2026): je lijn naar 5 km onder de 30
+   minuten. Gert liep die dag zijn snelste rondje, en dat zag hij nergens
+   terug. Elk punt is een geklokt rondje van 5 km (zie rondjes()); hoger is
+   sneller. De stippellijn is het doeltempo, 6:00 per km. De grafiek loopt
+   van het eerste rondje tot de doeldatum, zodat je ziet hoeveel tijd er nog
+   is. Gaat de lijn de goede kant op, dan trekt hij hem door tot die datum,
+   met dezelfde rekensom en dezelfde voorzichtigheid als het scherm Training
+   (trendPunten, LOOPRUIS, LOOPMAX_PER_WEEK).
+
+   Er wordt niets nieuws bewaard: alles komt uit de loopjes die er al staan. */
+function tbLopen(nu) {
+  const dagen = rondjes().slice().reverse();               // oud naar nieuw
+  if (!dagen.length) return null;
+  const punten = dagen.map(d => [d, tempoVan(st.dagen[d].loop)]);
+  const doelTempo = LOOPDOEL.tijd / LOOPDOEL.afstand;      // 6,0 min per km
+  const trend = trendPunten(punten, LOOPRUIS, LOOPMAX_PER_WEEK);
+  const snelste = punten.reduce((a, b) => (b[1] < a[1] ? b : a));
+  const laatste = punten[punten.length - 1];
+
+  const eind = LOOPDOEL.op > nu ? LOOPDOEL.op : nu;
+  const begin = punten[0][0];
+  const lengte = Math.max(1, dagenTussen(begin, eind));
+  const x = d => dagenTussen(begin, d) / lengte * 100;
+  const doorgetrokken = trend && !trend.stil && trend.perDag < 0 && eind > laatste[0];
+  let traagst = -Infinity, snelst = Infinity;
+  for (const p of punten) { traagst = Math.max(traagst, p[1]); snelst = Math.min(snelst, p[1]); }
+  snelst = Math.min(snelst, doelTempo, doorgetrokken ? trend.op(eind) : Infinity);
+  const marge = Math.max(.15, (traagst - snelst) * .12);
+  const boven = snelst - marge, onder = traagst + marge;
+  const y = t => (t - boven) / (onder - boven) * 100;      // sneller = hoger
+
+  const vlak = [
+    svgEl('line', { x1: 0, y1: y(doelTempo), x2: 100, y2: y(doelTempo), class: 'tb-raster grens' }),
+  ];
+  if (nu < eind) vlak.push(svgEl('line', { x1: x(nu), y1: 0, x2: x(nu), y2: 100, class: 'tb-raster' }));
+  if (doorgetrokken) vlak.push(svgEl('path', { class: 'tb-lijn verwacht',
+    d: 'M' + x(laatste[0]).toFixed(2) + ' ' + y(trend.basis).toFixed(2) +
+       ' L100 ' + y(trend.op(eind)).toFixed(2) }));
+  const xy = punten.map(p => [x(p[0]), y(p[1])]);
+  if (xy.length > 1) vlak.push(svgEl('path', { class: 'tb-lijn', d: tbBocht(xy) }));
+  xy.forEach((p, i) => {
+    const isLaatste = i === xy.length - 1;
+    if (isLaatste) vlak.push(tbPunt(p[0], p[1], 'rand nu'));
+    vlak.push(tbPunt(p[0], p[1], isLaatste ? 'nu' : ''));
+  });
+
+  const maat = (t, tekst) => el('span', { class: 'maat',
+    style: 'top:calc(' + (y(t) * 1.32).toFixed(1) + 'px - 6px)', tekst });
+  const cijfer = (groot, wat, was) => el('div', { class: 'tb-cijfer' }, [
+    el('b', { tekst: groot }), el('div', { class: 'wat', tekst: wat }),
+    el('div', { class: 'was', tekst: was })]);
+  const nog = Math.round((snelste[1] - doelTempo) * 60);
+
+  let noot;
+  if (snelste[1] <= doelTempo) {
+    noot = 'Gehaald: je rondje onder de ' + LOOPDOEL.tijd + ' minuten. Nu volhouden.';
+  } else if (!trend) {
+    noot = 'Vanaf je derde rondje komt er een lijn bij die zegt waar het heen gaat.';
+  } else if (trend.stil || trend.perDag >= 0) {
+    noot = 'Je tempo staat nog stil rond ' + tempoTekst(trend.basis) + ' per km.';
+  } else {
+    const dagenNodig = Math.ceil((trend.basis - doelTempo) / -trend.perDag);
+    const wanneer = plusDagen(trend.vanaf, Math.max(0, dagenNodig));
+    noot = wanneer <= LOOPDOEL.op
+      ? 'Gaat het zo door, dan loop je rond ' + korteDatum(wanneer) + ' onder de ' + LOOPDOEL.tijd + ' minuten.'
+      : 'Gaat het zo door, dan haal je ' + tempoTekst(doelTempo) + ' net na ' +
+        korteDatum(LOOPDOEL.op) + '. Elke week ' + Math.round(-trend.perWeek * 60) + ' seconden per km eraf.';
+  }
+
+  return paneel('Lopen', 'je rondje van ' + LOOPDOEL.rondje + ' km', [
+    el('div', { class: 'tb-cijfers' }, [
+      cijfer(tempoTekst(snelste[1]), 'snelste', looptijdTekst(st.dagen[snelste[0]].loop.min) + ' · ' + korteDatum(snelste[0])),
+      cijfer(tempoTekst(laatste[1]), 'laatste', korteDatum(laatste[0])),
+      cijfer(nog > 0 ? nog + ' s' : '✓', nog > 0 ? 'nog per km' : 'doel', 'naar ' + tempoTekst(doelTempo)),
+    ]),
+    el('div', { class: 'tb-grafiek' }, [tbVlak(vlak), maat(doelTempo, tempoTekst(doelTempo))]),
+    el('div', { class: 'tb-as' }, [
+      el('span', { tekst: korteDatum(begin) }),
+      nu < eind ? el('span', { class: 'midden', style: 'left:' + x(nu).toFixed(1) + '%', tekst: 'vandaag' }) : null,
+      el('span', { tekst: nu < eind ? korteDatum(eind) : 'vandaag' }),
+    ]),
+    el('p', { class: 'tb-noot', tekst: 'Elk punt is een rondje; hoger is sneller. De stippellijn is ' +
+      tempoTekst(doelTempo) + ' per km: ' + LOOPDOEL.afstand + ' km in ' + LOOPDOEL.tijd + ' minuten. ' + noot }),
+  ]);
+}
+
+/* Eén regel per week, die openklapt tot de stippen per gewoonte (29 november
+   2026). De stippen onder elkaar waren dezelfde informatie als de staafjes
+   bij "Per gewoonte", en maakten het blad drie schermen lang. */
+function tbWeekRegel(maandag, isNu, lijst, afgevinkt) {
+  const minGewoontes = GEWOONTES.filter(g => g.soort === 'min');
+  const gehaald = minGewoontes.filter(g => telWeek(maandag, g) >= doelVan(g)).length;
+  const open = !!ui.tbWeekOpen[maandag];
+  const knop = el('button', { type: 'button', class: 'klapregel tbweek' + (open ? ' open' : ''),
+    'aria-expanded': String(open),
+    onclick: () => { ui.tbWeekOpen[maandag] = !open; herteken(tekenTerugblik, 'tbweek:' + maandag); } }, [
+    el('span', { class: 'titel', tekst: isNu ? 'Deze week' : 'Week ' + weekVan(maandag).split('-W')[1] }),
+    el('span', { class: 'kort', tekst: gehaald + ' van ' + minGewoontes.length + ' doelen' +
+      (afgevinkt ? ' · ' + afgevinkt + (afgevinkt === 1 ? ' taak' : ' taken') : '') }),
+    el('span', { class: 'pijl', 'aria-hidden': 'true', tekst: '›' }),
+  ]);
+  knop.dataset.sleutel = 'tbweek:' + maandag;
+  return el('div', { class: 'tbweekvak' + (open ? ' open' : '') }, open ? [
+    knop,
+    el('div', { class: 'tbweekdetail' }, [
+      el('div', { class: 'tbweekdata', tekst: korteDatum(maandag) + ' – ' + korteDatum(plusDagen(maandag, 6)) }),
+      lijst,
+    ]),
+  ] : [knop]);
+}
+
 function tekenTerugblik() {
   const doel = document.getElementById('tab-terugblik');
   doel.textContent = '';
@@ -4810,6 +4936,8 @@ function tekenTerugblik() {
   for (const id in eerste) if (eerste[id] && (!begin || eerste[id] < begin)) begin = eerste[id];
   if (begin && begin <= nu) {
     doel.appendChild(tbOverzicht(begin, nu, eerste));
+    const lopen = tbLopen(nu);
+    if (lopen) doel.appendChild(lopen);
     doel.appendChild(tbGewoontes(begin, nu, eerste));
     /* Staat het gewicht al in de grote lijn bovenaan, dan hier de taken. */
     const klein = tbGewichtLijn(nu) ? tbTakenPaneel(begin, nu) : (tbGewichtPaneel(nu) || tbTakenPaneel(begin, nu));
@@ -4836,13 +4964,7 @@ function tekenTerugblik() {
       ]));
     }
     const afgevinkt = st.taken.filter(t => t.klaar && weekDagen(maandag).includes(t.klaar)).length;
-    kaarten.push(el('div', { style: 'margin-bottom:16px' }, [
-      el('div', { class: 'weekkop' }, [
-        el('b', { tekst: isNu ? 'Deze week' : 'Week ' + weekVan(maandag).split('-W')[1] }),
-        el('span', { tekst: korteDatum(maandag) + ' – ' + korteDatum(plusDagen(maandag, 6)) + (afgevinkt ? ' · ' + afgevinkt + (afgevinkt === 1 ? ' taak' : ' taken') + ' gedaan' : '') }),
-      ]),
-      lijst,
-    ]));
+    kaarten.push(tbWeekRegel(maandag, isNu, lijst, afgevinkt));
   }
 
   if (!getoond) kaarten.push(el('div', { class: 'leeg', tekst: 'Nog niets om op terug te kijken. Over een week staat hier je eerste rij.' }));
