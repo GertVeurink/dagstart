@@ -721,6 +721,101 @@
   body.avond[data-scherm="start"] { --glas-rand: rgba(255,255,255,.18); --glas-glans: rgba(255,255,255,.12);
     --glas-schaduw: rgba(0,0,0,.35); }
 
+  /* ---------- De omslag (29 november 2026) ----------
+     Gert wilde Dagstart "spectaculair mooi" en koos uit drie schetsen voor de
+     combinatie: de app opent als de voorpagina van een tijdschrift (A), met
+     het weer dat echt beweegt over de foto (B) en het licht van de zon boven
+     Dalfsen erop (C). De briefing staat niet meer in een kaart maar als
+     coverkoppen op de foto: daarvoor opent hij de app.
+
+     De omslag is gewoon een .lucht, maar dan schermvullend. Zo doen het
+     kantelen, het meescrollen, de bewegende filmpjes en de kopbalk die van
+     glas wordt vanzelf mee. Onderaan blijft een strook van de tegels zichtbaar,
+     zodat je ziet dat er onder de voorpagina nog meer staat.
+
+     Wil hij het oude scherm terug: Instellingen, Startscherm, Klassiek. */
+  body[data-scherm="start"] .start > .lucht.omslag { height: calc(100svh - 96px); min-height: 600px;
+    max-height: 940px; display: flex; flex-direction: column; }
+  @media (min-width: 749px) { body[data-scherm="start"] .start > .lucht.omslag { height: 680px; min-height: 0; } }
+  /* Boven een waas voor de kop, in het midden de foto zelf, onderaan donker
+     voor de koppen en pas in de laatste strook over naar de pagina. */
+  .lucht.omslag::after { background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,.06) 24%,
+    rgba(0,0,0,0) 44%, rgba(8,10,14,.5) 66%, rgba(8,10,14,.84) calc(100% - 40px), var(--bg) 100%); }
+  @media (min-width: 749px) { .lucht.omslag::after { background: linear-gradient(180deg, rgba(0,0,0,.42) 0%,
+    rgba(0,0,0,.06) 24%, rgba(0,0,0,0) 40%, rgba(8,10,14,.62) 64%, rgba(8,10,14,.88) 100%); } }
+  /* Heel langzaam inzoomen, als in een documentaire. Met `scale` en niet met
+     `transform`, want die is al van het meescrollen en het kantelen. */
+  .lucht.omslag img.geladen, .lucht.omslag video { animation: inzoomen 46s ease-in-out infinite alternate; }
+  @keyframes inzoomen { from { scale: 1; } to { scale: 1.1; } }
+
+  .omslag .kopblad { padding: calc(var(--kopbalk, 48px) + 10px) 20px 0; }
+  @media (min-width: 749px) { .omslag .kopblad { padding-top: 26px; } }
+  .kopblad .nummer { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; opacity: .88; }
+  .kopblad .titel { font-family: var(--serif); font-size: 62px; line-height: .92; letter-spacing: -.025em;
+    font-weight: 600; margin-top: 6px; text-shadow: 0 2px 24px rgba(0,0,0,.25); }
+  .kopblad .lijn { height: 1px; background: rgba(255,255,255,.55); margin-top: 12px; }
+  .kopblad .strook { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    margin-top: 10px; }
+  .kopblad .luchtrij { margin-top: 0; }
+  .kopblad .luchtgraden { font-size: 46px; }
+  .omslag .zonneboog { position: static; width: 150px; flex: none; top: auto; white-space: nowrap; }
+  .omslag .zonneboog svg { width: 96px; height: 52px; }
+  @media (max-width: 360px) { .kopblad .titel { font-size: 52px; } }
+
+  /* De lagen tussen de foto en de waas: het weer en het licht. */
+  .omslag-weer, .omslag-gloed, .omslag-tint { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  .omslag-weer { width: 100%; height: 100%; }
+  .omslag-gloed { mix-blend-mode: screen; transition: background 2s;
+    background: radial-gradient(90% 55% at 72% 30%, var(--gloed, transparent), transparent 72%); }
+  .omslag-tint { mix-blend-mode: multiply; background: var(--tint, transparent); transition: background 2s; }
+
+  .omslag-koppen { margin-top: auto; padding: 0 20px 52px; cursor: pointer; }
+  @media (min-width: 749px) { .omslag-koppen { padding-bottom: 26px; } }
+  .omslag-koppen .boven { font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--koplicht, #ffd99a); }
+  .omslag-koppen h2 { font-family: var(--serif); font-size: 31px; line-height: 1.08; font-weight: 600;
+    letter-spacing: -.01em; margin: 8px 0 12px; color: #fff; text-wrap: balance;
+    text-shadow: 0 2px 18px rgba(0,0,0,.3); }
+  .omslag-koppen ol { list-style: none; margin: 0; padding: 0; }
+  .omslag-koppen li { border-top: 1px solid rgba(255,255,255,.22); padding: 9px 0; font-size: 15.5px;
+    line-height: 1.3; color: rgba(255,255,255,.92); display: flex; gap: 10px; }
+  .omslag-koppen li i { font-style: normal; font-family: var(--serif); color: var(--koplicht, #ffd99a); }
+  .omslag-knoppen { display: flex; gap: 8px; margin-top: 12px; }
+  .omslag-knoppen button { flex: 1; font: inherit; font-size: 15px; font-weight: 600; padding: 12px 10px;
+    border-radius: 14px; cursor: pointer; border: 1px solid rgba(255,255,255,.28);
+    background: rgba(255,255,255,.12); color: #fff;
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .omslag-knoppen button.lees { background: var(--koplicht, #ffd99a); color: #241a0c; border-color: transparent; }
+  /* Op de omslag staat "Dagstart" al groot; dan hoeft het niet ook in de balk. */
+  body.met-omslag[data-scherm="start"] header.app.opbeeld .brand { opacity: 0; }
+  /* 's Avonds is de balk op het startscherm anders van donker glas; op de
+     omslag hoort hij doorzichtig te zijn tot je doorscrolt. */
+  body.met-omslag[data-scherm="start"] header.app.opbeeld { background: transparent;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+  /* Eén keer binnenkomen als de app opent, niet bij elk hertekenen. */
+  @media (prefers-reduced-motion: no-preference) {
+    .omslag.eerste .kopblad > *, .omslag.eerste .omslag-koppen > * {
+      animation: omslagin .9s cubic-bezier(.2,.7,.2,1) both; }
+    .omslag.eerste .kopblad .titel { animation-delay: .08s; }
+    .omslag.eerste .kopblad .lijn { animation-name: lijnin; animation-delay: .25s; transform-origin: left; }
+    .omslag.eerste .kopblad .strook { animation-delay: .35s; }
+    .omslag.eerste .omslag-koppen > :nth-child(1) { animation-delay: .45s; }
+    .omslag.eerste .omslag-koppen > :nth-child(2) { animation-delay: .55s; }
+    .omslag.eerste .omslag-koppen > :nth-child(3) { animation-delay: .68s; }
+    .omslag.eerste .omslag-koppen > :nth-child(4) { animation-delay: .8s; }
+  }
+  @keyframes omslagin { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes lijnin { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .lucht.omslag img.geladen, .lucht.omslag video { animation: none; } }
+
+  /* De keuze bij Instellingen. */
+  .keuzerij { display: flex; gap: 8px; }
+  .keuzerij button { flex: 1; font: inherit; padding: 10px; border-radius: 12px; cursor: pointer;
+    border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); }
+  .keuzerij button[aria-pressed="true"] { background: var(--accent); color: var(--op-accent, #fff);
+    border-color: var(--accent); font-weight: 600; }
+
   /* Geen gekleurd streepje meer aan de kaarten op dit scherm: dat was het
      meest "zelfgemaakte" aan de hele app. De kleur zit nu in wat ertoe doet
      (de cijfers, de strepen), niet in de rand van elk vak. */
@@ -1873,7 +1968,8 @@ let opslagWerkt = true;
 function leeg() {
   return { versie: 1, taken: [], dagen: {}, doelen: Object.assign({}, STANDAARD_DOELEN),
            bewaard: [], gevierd: [], dossiers: [], metingen: {}, laatsteKopie: null,
-           meldingGezien: null, beslisboek: {}, verjaardagen: [], kantelen: null };
+           meldingGezien: null, beslisboek: {}, verjaardagen: [], kantelen: null,
+           startscherm: 'omslag' };
 }
 
 /* Elk veld hier moet ook in leeg() staan, en andersom.
@@ -1903,6 +1999,7 @@ function vormGoed() {
   if (!st.beslisboek || typeof st.beslisboek !== 'object' || Array.isArray(st.beslisboek)) st.beslisboek = {};
   if (!Array.isArray(st.verjaardagen)) st.verjaardagen = [];
   if (st.kantelen !== 'ja' && st.kantelen !== 'nee') st.kantelen = null;
+  if (st.startscherm !== 'klassiek') st.startscherm = 'omslag';
 }
 
 function laad() {
@@ -4665,6 +4762,19 @@ function tekenInstellingen() {
   const doel = document.getElementById('tab-instellingen');
   doel.textContent = '';
 
+  /* --- startscherm ---
+     De omslag kwam op 29 november 2026; het scherm van daarvoor blijft
+     bestaan, zodat Gert zelf terug kan als de omslag hem toch niet bevalt.
+     Alleen het uiterlijk verandert, niets van wat er bewaard is. */
+  const kies = (waarde, tekst) => el('button', { type: 'button', tekst,
+    'aria-pressed': String(st.startscherm === waarde),
+    onclick: () => { st.startscherm = waarde; bewaar(); tekenInstellingen(); zeg('Startscherm aangepast'); } });
+  doel.appendChild(paneel('Startscherm', '', [
+    el('div', { class: 'keuzerij' }, [kies('omslag', 'Omslag'), kies('klassiek', 'Klassiek')]),
+    el('p', { class: 'uitleg', tekst: 'Omslag: de dag als voorpagina, met de briefing op de foto. ' +
+      'Klassiek: de lucht met de briefing als kaart eronder, zoals tot eind november 2026.' }),
+  ]));
+
   /* --- doelen --- */
   const rijen = [];
   for (const g of GEWOONTES) {
@@ -5211,7 +5321,11 @@ function tekenStart() {
      kom je er toch, en het nam ruimte onder de briefing. startHoofd() staat
      er nog voor als hij terug moet. Wat er aan de beurt is, staat nu in de
      tegel Training. */
-  scherm.append(startKop(), brief);
+  /* Met de omslag staat de briefing op de foto zelf en vervalt de kaart. */
+  const omslag = st.startscherm !== 'klassiek';
+  document.body.classList.toggle('met-omslag', omslag);
+  if (omslag) scherm.append(startOmslag());
+  else scherm.append(startKop(), brief);
   const beslis = startBeslisboek();
   if (beslis) scherm.append(beslis);
   for (const [tegel, tab] of [[startTraining(), 'training'], [startOpRij(), 'vandaag'],
@@ -5458,11 +5572,11 @@ function seizoenVan(datum) {
    (een winterochtend zonder eigen beeld mag dat van de herfst lenen) en
    anders blijft het kleurverloop staan. Een mislukte poging kost niets: de
    servicewerker laat een 404 gewoon door. */
-function startKop() {
-  const nu = vandaag();
+/* Het beeld en het filmpje van dit moment. Gedeeld door de gewone kop en de
+   omslag, zodat er één plek is die weet hoe een beeld gezocht wordt. */
+function luchtLagen() {
   const { dagdeel, weer, seizoen } = luchtSoort();
   document.body.classList.toggle('avond', dagdeel === 'avond');
-
   const seizoenen = ['lente', 'zomer', 'herfst', 'winter'];
   const s = seizoen;
   const vorig = seizoenen[(seizoenen.indexOf(s) + 3) % 4];
@@ -5475,6 +5589,12 @@ function startKop() {
   });
   beeld.src = pogingen[0];
   const film = luchtFilm(s + '-' + dagdeel + '-' + weer);
+  return { dagdeel, weer, seizoen, beeld, film };
+}
+
+function startKop() {
+  const nu = vandaag();
+  const { dagdeel, weer, beeld, film } = luchtLagen();
 
   const datum = alsDatum(nu);
   const tekst = el('div', { class: 'luchttekst' }, [
@@ -5489,6 +5609,212 @@ function startKop() {
   const boog = zonneboog();
   if (boog) lucht.appendChild(boog);
   return lucht;
+}
+
+/* ---------- De omslag (29 november 2026) ----------
+   Het startscherm als voorpagina van een tijdschrift: bovenaan het nummer,
+   de datum en "Dagstart" groot, daaronder het weer en de zon, en onderaan de
+   briefing als coverkoppen. De opmaak en de reden staan bij "De omslag" in
+   de stijlen. Een tik op de koppen opent de verhalen, net als de oude kaart.
+
+   Het nummer is de dag van het jaar (29 november is nummer 333): een
+   tijdschrift heeft een nummer, en zo telt het vanzelf door. */
+let omslagGezien = false;
+function startOmslag() {
+  const nu = vandaag();
+  const datum = alsDatum(nu);
+  const { dagdeel, weer, beeld, film } = luchtLagen();
+  const dagnummer = Math.round((datum - new Date(datum.getFullYear(), 0, 0)) / 86400000);
+  const weerwoord = { helder: dagdeel === 'avond' ? 'helder' : 'zon', regen: 'regen', mist: 'mist',
+                      vorst: 'vorst', bewolkt: 'bewolkt' }[weer];
+
+  const strook = el('div', { class: 'strook' }, [startWeer() || el('div', { class: 'luchtweer', tekst: weerwoord })]);
+  const boog = zonneboog();
+  if (boog) strook.appendChild(boog);
+  const kopblad = el('div', { class: 'kopblad luchttekst' }, [
+    el('div', { class: 'nummer', tekst: 'Nr. ' + dagnummer + ' \u00b7 ' + DAGNAMEN[datum.getDay()] + ' ' +
+      datum.getDate() + ' ' + MAANDEN[datum.getMonth()] + ' \u00b7 ' + weerwoord }),
+    el('div', { class: 'titel', tekst: 'Dagstart' }),
+    el('div', { class: 'lijn' }),
+    strook,
+  ]);
+
+  const weerbeeld = el('canvas', { class: 'omslag-weer', 'aria-hidden': 'true' });
+  const gloed = el('div', { class: 'omslag-gloed', 'aria-hidden': 'true' });
+  const tint = el('div', { class: 'omslag-tint', 'aria-hidden': 'true' });
+  const omslag = el('div', { class: 'lucht omslag' + (omslagGezien ? '' : ' eerste'),
+    'data-dagdeel': dagdeel, 'data-weer': weer }, [beeld, film, weerbeeld, gloed, tint, kopblad, omslagKoppen()]);
+  omslagGezien = true;
+  omslagLicht(omslag);
+  /* Pas tekenen als het canvas in de pagina staat en een maat heeft. */
+  requestAnimationFrame(() => weerBeweegt(weerbeeld, weer, dagdeel));
+  return omslag;
+}
+
+/* De coverkoppen: de eerste draad van de duiding groot, de volgende twee
+   klein met een lijntje ertussen, en twee knoppen. Lees opent de verhalen;
+   Luister gaat naar de briefing en zet de opname aan. */
+function omslagKoppen() {
+  if (!briefing) {
+    return el('div', { class: 'omslag-koppen' }, [
+      el('div', { class: 'boven', tekst: 'Briefing' }),
+      el('h2', { tekst: 'Nog niet opgehaald' }),
+    ]);
+  }
+  let nieuw = 0;
+  for (const b of briefing.blokken || []) nieuw += (b.items || []).filter(isNieuw).length;
+  const tijd = /T\d\d:\d\d/.test(briefing.opgehaald || '') && briefing.datum === vandaag()
+    ? briefing.opgehaald.slice(11, 16) : briefingDatumTekst();
+  const boven = [briefingNaam(briefing), tijd, nieuw ? nieuw + ' nieuw' : '',
+                 st.bewaard.length ? st.bewaard.length + ' bewaard' : ''].filter(Boolean).join(' \u00b7 ');
+  const draden = (briefing.duiding || []).filter(dr => dr && dr.titel).slice(0, 3);
+
+  const lees = el('button', { type: 'button', class: 'lees', tekst: 'Lees de briefing' });
+  const knoppen = el('div', { class: 'omslag-knoppen' }, [lees]);
+  if (briefing.audio) {
+    const luister = el('button', { type: 'button', tekst: '\u25b6\ufe0e Luister' });
+    luister.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ui.tab = 'briefing';
+      tekenAlles();
+      window.scrollTo(0, 0);
+      /* Nog binnen dezelfde tik, anders weigert de iPhone het afspelen. */
+      const knop = document.querySelector('#tab-briefing .speler .afspelen');
+      if (knop) knop.click();
+    });
+    knoppen.appendChild(luister);
+  }
+
+  const koppen = el('div', { class: 'omslag-koppen', role: 'button', 'aria-label': 'Open de briefing' }, [
+    el('div', { class: 'boven', tekst: boven }),
+    el('h2', { tekst: draden.length ? draden[0].titel : 'Lees wat er speelt' }),
+    draden.length > 1 ? el('ol', {}, draden.slice(1).map((dr, i) =>
+      el('li', { onclick: (e) => { e.stopPropagation(); openVerhalen(i + 1); } },
+        [el('i', { tekst: String(i + 2) }), el('span', { tekst: dr.titel })]))) : el('ol'),
+    knoppen,
+  ]);
+  koppen.addEventListener('click', () => openVerhalen(0));
+  return koppen;
+}
+
+/* Het licht van de klok: de kleur over de foto volgt de echte zon boven
+   Dalfsen. De foto's zelf zijn al per dagdeel gekozen; dit doet er alleen
+   het moment bij. Rond zonsopkomst roze, het uur voor zonsondergang goud,
+   het halve uur daarna blauw, en 's nachts iets dieper. Overdag niets. De
+   kleur van de kleine regel boven de koppen loopt mee.
+
+   Elke minuut opnieuw, zolang de omslag in de pagina staat. */
+function omslagLicht(omslag) {
+  const zet = () => {
+    const nu = Date.now();
+    const z = zonTijden(vandaag());
+    const op = (nu - z.op.getTime()) / 60000;          // minuten na zonsopkomst
+    const onder = (nu - z.onder.getTime()) / 60000;    // minuten na zonsondergang
+    const piek = (x, breed) => Math.max(0, 1 - Math.abs(x) / breed);
+    let gloed = 'transparent', tint = 'transparent', koplicht = '#ffd99a';
+    if (op > -45 && op < 60) {
+      const s = piek(op - 5, 55);
+      gloed = 'rgba(255,150,125,' + (.34 * s).toFixed(2) + ')'; koplicht = '#ffbca6';
+    } else if (onder > -75 && onder <= 0) {
+      const s = piek(onder + 15, 60);
+      gloed = 'rgba(255,165,80,' + (.36 * s).toFixed(2) + ')'; koplicht = '#ffc887';
+    } else if (onder > 0 && onder < 55) {
+      const s = piek(onder - 22, 33);
+      tint = 'rgba(70,82,170,' + (.36 * s).toFixed(2) + ')'; koplicht = '#c3cdff';
+    } else if (onder >= 55 || op <= -45) {
+      tint = 'rgba(20,28,70,.22)'; koplicht = '#ece3c8';
+    }
+    omslag.style.setProperty('--gloed', gloed);
+    omslag.style.setProperty('--tint', tint);
+    omslag.style.setProperty('--koplicht', koplicht);
+  };
+  zet();
+  const klok = setInterval(() => { if (!omslag.isConnected) clearInterval(klok); else zet(); }, 60000);
+}
+
+/* Het weer dat beweegt, op een canvas tussen de foto en de waas. Wat er
+   beweegt hangt af van het weer van de briefing: regen valt, mist drijft,
+   bij vorst dwarrelen er vlokjes, en op een heldere avond twinkelen er
+   sterren, met heel af en toe een vallende ster. Bij bewolkt en overdag bij
+   zon beweegt er niets: dan is de foto genoeg.
+
+   Het stopt vanzelf zodra het canvas niet meer in de pagina staat (een ander
+   scherm, of de omslag is opnieuw getekend) en rust als de app op de
+   achtergrond staat. Niet bij "minder beweging". */
+function weerBeweegt(doek, weer, dagdeel) {
+  const soort = weer === 'regen' ? 'regen' : weer === 'mist' ? 'mist' : weer === 'vorst' ? 'sneeuw'
+    : (weer === 'helder' && dagdeel === 'avond') ? 'sterren' : null;
+  if (!soort || rustigAan() || !doek.isConnected) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const b = doek.clientWidth, h = doek.clientHeight;
+  if (!b || !h) return;
+  doek.width = b * dpr; doek.height = h * dpr;
+  const c = doek.getContext('2d');
+  c.scale(dpr, dpr);
+  const toeval = (a, z) => a + Math.random() * (z - a);
+  let deeltjes = [];
+  if (soort === 'regen') deeltjes = Array.from({ length: 110 }, () =>
+    ({ x: toeval(0, b), y: toeval(0, h), l: toeval(12, 24), v: toeval(9, 15), a: toeval(.12, .32) }));
+  if (soort === 'sneeuw') deeltjes = Array.from({ length: 70 }, () =>
+    ({ x: toeval(0, b), y: toeval(0, h), r: toeval(.8, 2.4), v: toeval(.25, .8), f: toeval(0, 6.3) }));
+  if (soort === 'sterren') deeltjes = Array.from({ length: 60 }, () =>
+    ({ x: toeval(0, b), y: Math.random() ** 1.6 * h * .42, r: toeval(.4, 1.3), f: toeval(0, 6.3), s: toeval(.6, 1.8) }));
+  if (soort === 'mist') deeltjes = [0, 1, 2].map(i =>
+    ({ x: toeval(-b * .3, b), y: h * (.34 + i * .13), rx: b * toeval(.7, 1.1), ry: h * .07, v: toeval(.08, .2) * (i % 2 ? -1 : 1), a: .28 - i * .04 }));
+  let vallend = null, t = 0;
+
+  const stap = () => {
+    if (!doek.isConnected) return;
+    if (document.hidden) { setTimeout(() => requestAnimationFrame(stap), 500); return; }
+    t += 1 / 60;
+    c.clearRect(0, 0, b, h);
+    if (soort === 'regen') {
+      c.lineWidth = 1; c.lineCap = 'round';
+      for (const d of deeltjes) {
+        c.strokeStyle = 'rgba(220,230,240,' + d.a + ')';
+        c.beginPath(); c.moveTo(d.x, d.y); c.lineTo(d.x - d.l * .18, d.y + d.l); c.stroke();
+        d.y += d.v; d.x -= d.v * .18;
+        if (d.y > h) { d.y = -d.l; d.x = toeval(0, b + 40); }
+      }
+    } else if (soort === 'sneeuw') {
+      c.fillStyle = 'rgba(255,255,255,.75)';
+      for (const d of deeltjes) {
+        c.beginPath(); c.arc(d.x + Math.sin(t + d.f) * 8, d.y, d.r, 0, 6.3); c.fill();
+        d.y += d.v;
+        if (d.y > h) { d.y = -4; d.x = toeval(0, b); }
+      }
+    } else if (soort === 'sterren') {
+      for (const d of deeltjes) {
+        const a = .25 + .65 * (.5 + .5 * Math.sin(t * d.s + d.f));
+        c.fillStyle = 'rgba(255,250,235,' + a.toFixed(2) + ')';
+        c.beginPath(); c.arc(d.x, d.y, d.r, 0, 6.3); c.fill();
+      }
+      /* Ongeveer eens per halve minuut een vallende ster, kort en dun. */
+      if (!vallend && Math.random() < 1 / 1800) vallend = { x: toeval(b * .2, b), y: toeval(10, h * .25), k: 0 };
+      if (vallend) {
+        vallend.k += 1;
+        const p = vallend.k / 45, x = vallend.x - p * 140, y = vallend.y + p * 60;
+        const g = c.createLinearGradient(x, y, x + 50, y - 21);
+        g.addColorStop(0, 'rgba(255,255,255,' + (.9 * (1 - p)).toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        c.strokeStyle = g; c.lineWidth = 1.2;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + 50, y - 21); c.stroke();
+        if (p >= 1) vallend = null;
+      }
+    } else if (soort === 'mist') {
+      for (const d of deeltjes) {
+        const g = c.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.rx);
+        g.addColorStop(0, 'rgba(236,233,226,' + d.a + ')');
+        g.addColorStop(1, 'rgba(236,233,226,0)');
+        c.save(); c.translate(d.x, d.y); c.scale(1, d.ry / d.rx); c.translate(-d.x, -d.y);
+        c.fillStyle = g; c.beginPath(); c.arc(d.x, d.y, d.rx, 0, 6.3); c.fill(); c.restore();
+        d.x += d.v;
+        if (d.x - d.rx > b) d.x = -d.rx; if (d.x + d.rx < 0) d.x = b + d.rx;
+      }
+    }
+    requestAnimationFrame(stap);
+  };
+  requestAnimationFrame(stap);
 }
 
 /* De bewegende lucht (sinds 22 november 2026). Van Gerts eigen foto's heeft
@@ -7825,13 +8151,13 @@ function tekenTraining() {
   const lopend = sessieVandaag();
   const eerder = dagenMetSets();
 
-  /* Wie dit scherm opent op een krachtdag, komt om te trainen. Dan staat de dag
-     die aan de beurt is (of waar je al mee bezig was) meteen open en is de
-     eerste set één tik weg. Alleen de eerste keer: klap je hem dicht, dan
-     blijft hij dicht. Op een loopdag gaat er niets vanzelf open -- daar valt
-     niets af te tikken en wilde Gert drie nette regels. */
-  const vanzelf = lopend ? lopend.id
-    : (!gedaanVandaag && voorstel && TRAINING[voorstel.id].soort === 'kracht') ? voorstel.id : null;
+  /* Alleen een training waar je al mee bezig bent (een set loopt of is
+     vandaag afgevinkt) staat vanzelf open, zodat je verder kunt waar je was.
+     Tot 29 november 2026 klapte op een krachtdag ook de training die aan de
+     beurt was vanzelf open; Gert wilde dat niet ("steeds opengeklapt als ik
+     begin"). Nu begin je met drie dichte regels en tik je zelf open. Alleen
+     de eerste keer: klap je hem dicht, dan blijft hij dicht. */
+  const vanzelf = lopend ? lopend.id : null;
   if (vanzelf && ui.blokOpen['tr-' + vanzelf] === undefined) ui.blokOpen['tr-' + vanzelf] = true;
 
   const kop = document.createElement('div');
@@ -7880,13 +8206,18 @@ function tekenTraining() {
     const knop = document.createElement('button');
     knop.className = 'trainingnaam';
     if (!gedaanVandaag && voorstel && voorstel.id === id) knop.classList.add('beurt');
-    /* Ben je met deze dag bezig, dan zegt de regel hoe ver je bent in plaats
-       van hoe lang het duurt: dat laatste weet je inmiddels. */
+    /* De regel noemt altijd eerst wat je traint, zodat de drie regels
+       hetzelfde soort ding zeggen. Daarachter hoe lang het duurt, of, als
+       je ermee bezig bent, hoe ver je bent: de duur weet je dan inmiddels.
+       Tot 29 november 2026 verving de voortgang de hele regel, en dan stond
+       onder Kracht A "21 van 21 sets" en onder Kracht B "Bovenlichaam &
+       core"; Gert vond dat twee verschillende dingen. */
     const stand = t.soort === 'kracht' ? setStand(id) : null;
+    const hoever = stand && stand.gedaan
+      ? (stand.gedaan >= stand.totaal ? 'alle sets af' : stand.gedaan + ' van ' + stand.totaal + ' sets')
+      : t.duur;
     knop.innerHTML = '<span class="naam">' + t.naam + '</span>' +
-      '<span class="aantal">' + (stand && stand.gedaan
-        ? stand.gedaan + ' van ' + stand.totaal + ' sets'
-        : t.onder + ' · ' + t.duur) + '</span>' +
+      '<span class="aantal">' + t.onder + ' · ' + hoever + '</span>' +
       '<span class="pijl">&#9656;</span>';
     knop.dataset.sleutel = 'tr:' + id;
     knop.addEventListener('click', () => {
