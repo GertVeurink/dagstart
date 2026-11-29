@@ -48,6 +48,7 @@
     --serif: ui-serif, "New York", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
     --radius: 14px;   /* was 10; ronder sinds 22 november 2026, zoals het startscherm */
     --shadow: 0 1px 2px rgba(30,28,24,.06), 0 4px 14px rgba(30,28,24,.05);
+    --tegel-rand: #cdc5ae;      /* de zijkant van een tegel: hij staat op het scherm */
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -59,6 +60,7 @@
       --warm: #e0a94f; --warm-zacht: #352d16;
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+      --tegel-rand: #0e110d;
     }
   }
   :root[data-theme="dark"] {
@@ -70,6 +72,7 @@
       --warm: #e0a94f; --warm-zacht: #352d16;
       --teal: #5f9e86; --olijf: #a3b35c; --leisteen: #7d9a89;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
+      --tegel-rand: #0e110d;
   }
 
   * { box-sizing: border-box; }
@@ -124,6 +127,32 @@
   .tegel .bol { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; }
   .tegel[aria-pressed="true"] { background: var(--accent-zacht); border-color: var(--accent); color: var(--accent-ink); }
   .tegel[aria-pressed="true"] .bol { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent-zacht); }
+
+  /* De tegels en de twee knoppen van Gegeten als echte toetsen (29 november
+     2026, Gerts keuze uit drie 3D-schetsen). De zijkant is een harde schaduw
+     recht naar beneden, geen waas: zo staat de tegel een paar millimeter op
+     het scherm. Aangevinkt zakt hij erin en houdt hij een smal randje over,
+     zodat je ook zonder kleur ziet welke aan staan. Dat randje volgt de
+     accentkleur, die per thema verschilt. Bij het vasthouden zakt
+     hij alvast half, dan voelt de tik als indrukken. De ruimte voor de
+     zijkant zit in de marge, anders schuift de rij eronder mee. */
+  .tegel, .keuze button {
+    box-shadow: 0 5px 0 var(--tegel-rand);
+    margin-bottom: 5px;
+    transition: transform .12s ease-out, box-shadow .12s ease-out, background-color .12s, color .12s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tegel:active, .keuze button:active { transform: translateY(2px); box-shadow: 0 3px 0 var(--tegel-rand); }
+  .tegel[aria-pressed="true"], .keuze button[aria-pressed="true"] {
+    transform: translateY(4px); box-shadow: 0 1px 0 var(--accent);
+  }
+  /* Alleen de toets die je net indrukte zakt zichtbaar in; zie netGetikt(). */
+  @keyframes indrukken { from { transform: translateY(0); box-shadow: 0 5px 0 var(--tegel-rand); } }
+  .net { animation: indrukken .16s ease-out; }
+  @media (prefers-reduced-motion: reduce) {
+    .tegel, .keuze button, .setvink { transition: none; }
+    .net, .oef-top.draait { animation: none; }
+  }
 
   .rij-titel { font-size: 12.5px; color: var(--ink-3); margin: 16px 0 7px; }
   .keuze { display: flex; gap: 6px; }
@@ -275,6 +304,17 @@
 
   ul.taken { list-style: none; margin: 12px 0 0; padding: 0; }
   ul.taken li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  /* Een afgevinkte taak valt achterover plat en verdwijnt, en dan schuift de
+     rest aan. De hoogte zet de klik vast in pixels, want van "auto" naar nul
+     kan een browser niet laten glijden. */
+  ul.taken { perspective: 700px; }
+  ul.taken li { transform-origin: 50% 100%; }
+  ul.taken li.wegklap {
+    transform: rotateX(80deg); opacity: 0; overflow: hidden;
+    height: 0 !important; padding-top: 0; padding-bottom: 0; border-top-color: transparent;
+    transition: transform .26s ease-in .08s, opacity .26s ease-in .08s,
+                height .2s ease-in .28s, padding .2s ease-in .28s, border-color .2s .28s;
+  }
   .vink { width: 24px; height: 24px; flex: none; margin-top: 1px; border-radius: 7px; border: 2px solid var(--line-2); background: transparent; cursor: pointer; padding: 0; }
   .vink[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
   .vink[aria-pressed="true"]::after { content: "✓"; color: var(--op-accent); font-size: 15px; line-height: 20px; display: block; }
@@ -1194,6 +1234,16 @@
     color: var(--accent-ink); white-space: nowrap;
   }
   .oef.open .pijl { transform: rotate(90deg); }
+  /* De oefening als kaart met een achterkant: daar staan de uitleg en de tip.
+     Draait hij net om, dan klapt hij over zijn liggende as in beeld, als een
+     kaartje dat je omslaat. Alleen de kaart die je aantikte doet dat. */
+  .oef { perspective: 900px; }
+  .oef-top.achterkant { background: var(--accent-zacht); align-items: flex-start; }
+  .oef-top.draait { animation: omdraaien .34s ease-out; transform-origin: 50% 50%; }
+  @keyframes omdraaien { from { transform: rotateX(-90deg); opacity: .3; } }
+  .oef-uitleg { display: block; margin-top: 5px; font-size: 13.5px; line-height: 1.45; font-weight: 400; }
+  .oef-cue { display: block; margin-top: 7px; font-size: 12.5px; color: var(--accent-ink); font-style: italic; }
+  .oef.open .pijl.terug { transform: none; color: var(--accent-ink); }
   /* Het looppaneel binnen het blok Lopen: zelfde binnenmarge als een geopende
      oefening eronder, met een streep erboven zodat het niet aan de laatste
      oefening vastplakt. */
@@ -1252,6 +1302,20 @@
     display: flex; align-items: center; justify-content: center;
   }
   .setrij.af .setvink { background: var(--accent); border-color: var(--accent); color: var(--op-accent); }
+  /* Het vinkvlak is dezelfde toets als de tegels op Vandaag: overal waar je
+     iets afvinkt, druk je iets in. Ruimte voor de zijkant gaat van de onderste
+     marge af, zodat de regel even hoog blijft. Ingedrukt houdt hij een randje
+     in een donkerder accent. */
+  .setvink {
+    margin-bottom: 7px; box-shadow: 0 4px 0 var(--tegel-rand);
+    transition: transform .1s ease-out, box-shadow .1s ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .setvink:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--tegel-rand); }
+  .setrij.af .setvink {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000);
+  }
   /* Aanpassen: geen toetsenbord maar min en plus. Een toetsenbord dekt het
      halve scherm af en vraagt een droge vingertop; twee grote knoppen niet.
      Het getal ertussen is wél een invulveld, voor de keer dat het veel scheelt. */
@@ -1280,8 +1344,9 @@
   /* ---- De rustbalk: wat er gebeurt nadat je een set afvinkt ----
 
      Vast onder in beeld, zodat je er niet voor hoeft te scrollen: hoe lang je
-     al rust, waar je bent in de training, en wat de volgende set is -- met een
-     knop om die meteen af te vinken. De klok telt óp. Het schema schrijft geen
+     al bezig bent of rust, waar je bent in de training, en wat de volgende set
+     is -- met één knop die de volgende stap zet (Begin, Klaar, Start,
+     Afronden; zie tekenRustbalk). De klok telt óp. Het schema schrijft geen
      rusttijden voor, dus een aftelklok zou een getal zijn dat de app verzint. */
   .rustbalk {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -1310,7 +1375,20 @@
     background: var(--accent); border: 0; color: var(--op-accent); cursor: pointer;
     font: inherit; font-size: 30px; font-weight: 700; line-height: 1;
   }
-  .rustknop.tekst { font-size: 15px; }
+  .rustknop.tekst { font-size: 15px; white-space: nowrap; }
+  /* De grote knop is een toets, net als de vinkjes. Klaar is de omgekeerde
+     kleur van Begin en Start: zo zie je aan de knop of je aan het werk bent
+     of uitrust. De klok tijdens een set is donker, die van de rust groen. */
+  .rustknop {
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 65%, #000);
+    margin-bottom: 4px; transition: transform .1s ease-out, box-shadow .1s ease-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rustknop:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 65%, #000); }
+  .rustknop.klaarknop {
+    background: var(--panel-2); color: var(--accent-ink); border: 2px solid var(--accent);
+  }
+  .rustklok.bezig b { color: var(--ink); }
   /* Ruimte onder de lijst, anders ligt de laatste oefening achter de balk. En
      het meldinkje ("Kracht A afgevinkt") moet erboven uitkomen, niet erachter. */
   #tab-training.metbalk { padding-bottom: 96px; }
@@ -1945,7 +2023,28 @@ const ui = {
   metingOpen: false,    // de invulvelden van de weekmeting opengeklapt
   dossierBewerk: null,  // id van het dossier dat je bewerkt, of 'nieuw'
   weken: 8,             // hoeveel weken de terugblik toont
+  net: null,            // de toets die je net indrukte: alleen die zakt zichtbaar in
+  draai: null,          // de oefening die net omdraait
 };
+
+/* Een tik tekent het scherm opnieuw, dus een overgang in de opmaak speelt
+   nooit: de oude knop is weg voordat hij kan zakken. Daarom onthoudt de tik
+   welke toets het was, en krijgt alleen die bij het tekenen de klasse `net`
+   (met het indrukken als animatie). Eén keer: daarna is de sleutel weg, en
+   een volgende hertekening laat hem gewoon ingedrukt staan. */
+function netGetikt(sleutel) {
+  if (ui.net !== sleutel) return '';
+  ui.net = null;
+  return ' net';
+}
+
+function rustigAan() {
+  return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+/* Zonder een touchstart ergens op de pagina negeert Safari op de iPhone
+   `:active`, en dan zakt een toets niet half in terwijl je duim erop ligt. */
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 /* ---------- wat is er nieuw sinds je vorige bezoek ---------- */
 
@@ -3448,12 +3547,13 @@ function tekenVandaag() {
        A, Kracht B of Lopen) kies je op het scherm Training, dus daar brengt een
        tik je heen. Hij staat aan zodra er vandaag een is afgevinkt. */
     tegels.appendChild(el('button', {
-      class: 'tegel',
+      class: 'tegel' + netGetikt('tegel:' + g.id),
       'aria-pressed': gedaanOp(nu, g) ? 'true' : 'false',
       onclick: () => {
         if (g.uitTraining) { ui.tab = 'training'; tekenAlles(); window.scrollTo(0, 0); return; }
         const r = dag(nu, true);
         r[g.id] = !r[g.id];
+        if (r[g.id]) ui.net = 'tegel:' + g.id;
         bewaar();
         tekenVandaag();
       },
@@ -3470,11 +3570,13 @@ function tekenVandaag() {
   ];
   for (const o of etenOpties) {
     etenKeuze.appendChild(el('button', {
+      class: netGetikt('eten:' + o.id).trim(),
       'aria-pressed': d.eten === o.id ? 'true' : 'false',
       tekst: o.naam,
       onclick: () => {
         const r = dag(nu, true);
         r.eten = (r.eten === o.id) ? null : o.id;
+        if (r.eten) ui.net = 'eten:' + o.id;
         bewaar();
         tekenVandaag();
       },
@@ -3897,11 +3999,26 @@ function taakRegel(t, toonDatum) {
   return el('li', { class: t.klaar ? 'af' : '' }, [
     el('button', {
       class: 'vink', 'aria-pressed': t.klaar ? 'true' : 'false', 'aria-label': 'Afvinken',
-      onclick: () => {
-        t.klaar = t.klaar ? null : vandaag();
-        if (!t.klaar) t.voor = vandaag();
-        bewaar();
-        tekenVandaag();
+      onclick: e => {
+        const knop = e.currentTarget;
+        const regel = knop.closest('li');
+        if (regel && regel.classList.contains('wegklap')) return;
+        const zet = () => {
+          t.klaar = t.klaar ? null : vandaag();
+          if (!t.klaar) t.voor = vandaag();
+          bewaar();
+          tekenVandaag();
+        };
+        /* Afvinken: eerst het vinkje, dan klapt de regel achterover weg en
+           schuift de rest aan (29 november 2026). Pas daarna wordt het
+           scherm opnieuw getekend, met de taak onder "af vandaag".
+           Terugnemen gaat meteen: dan wil je hem gewoon terugzien. */
+        if (t.klaar || !regel || rustigAan()) { zet(); return; }
+        knop.setAttribute('aria-pressed', 'true');
+        regel.style.height = regel.offsetHeight + 'px';
+        void regel.offsetHeight;
+        regel.classList.add('wegklap');
+        setTimeout(zet, 480);
       },
     }),
     el('div', { class: 'inhoud' }, [
@@ -7277,6 +7394,7 @@ function setTekst(s, schema) {
    de laatste, en welke set nu aan de beurt is. */
 function setStand(id) {
   let totaal = 0, gedaan = 0, eerste = null, laatste = null, plek = null, oefeningen = 0;
+  let begin = null;
   const open = [];
   TRAINING[id].oefeningen.forEach((oef, nr) => {
     const schema = setSchema(oef);
@@ -7286,6 +7404,9 @@ function setStand(id) {
     for (let i = 0; i < schema.aantal; i++) {
       totaal++;
       const op = lijst[i] && lijst[i].op;
+      const start = lijst[i] && lijst[i].start;
+      const vroegst = start || op;
+      if (vroegst && (begin === null || vroegst < begin)) begin = vroegst;
       if (!op) { open.push([nr, i]); continue; }
       gedaan++;
       if (eerste === null || op < eerste) eerste = op;
@@ -7296,10 +7417,17 @@ function setStand(id) {
      oefeningen erna, en pas daarna wat je eerder oversloeg. Zo loopt de balk
      met je mee als je de volgorde omgooit omdat de bank nog bezet is met de
      was. */
-  const volgende = open.length
+  let volgende = open.length
     ? ((plek && (open.find(p => p[0] === plek[0]) || open.find(p => p[0] > plek[0]))) || open[0])
     : null;
-  return { id, totaal, gedaan, eerste, laatste, volgende, oefeningen };
+  /* Bezig: een set waarop je Begin of Start tikte maar nog niet Klaar. Die is
+     aan de beurt, ook als je hem buiten de volgorde begon. */
+  let bezig = null;
+  for (const [nr, i] of open) {
+    const s = setsVan(vandaag(), id, TRAINING[id].oefeningen[nr][0])[i];
+    if (s && s.start && (!bezig || s.start > bezig)) { bezig = s.start; volgende = [nr, i]; }
+  }
+  return { id, totaal, gedaan, eerste, laatste, volgende, oefeningen, begin, bezig };
 }
 
 /* De krachtdag waar je vandaag mee bezig bent, of null. Heb je van allebei
@@ -7310,7 +7438,9 @@ function sessieVandaag() {
   for (const id of TRAINING_VOLGORDE) {
     if (TRAINING[id].soort !== 'kracht') continue;
     const s = setStand(id);
-    if (s.gedaan && (!beste || s.laatste > beste.laatste)) beste = s;
+    if (!s.gedaan && !s.bezig) continue;
+    s.recent = Math.max(s.laatste || 0, s.bezig || 0);
+    if (!beste || s.recent > beste.recent) beste = s;
   }
   return beste;
 }
@@ -7329,12 +7459,18 @@ function tikSet(id, nr, i) {
   const lijst = setsVan(vandaag(), id, oef[0], true);
   const afgevinkt = !w.op;
   if (afgevinkt) {
+    ui.net = 'set:' + id + '-' + nr + '-' + i;
+    const begonnen = lijst[i] && lijst[i].start;
+    stopLopendeSets(id);
     lijst[i] = { n: w.n, op: Date.now() };
     if (w.kg !== null) lijst[i].kg = w.kg;
+    /* Het begin blijft staan: dan is later te zien hoe lang een set duurde. */
+    if (begonnen) lijst[i].start = begonnen;
   } else {
     /* Nog eens tikken = terugnemen, net als bij het dagvinkje. Wat je had
-       ingevuld blijft staan; alleen het tijdstip gaat eraf. */
+       ingevuld blijft staan; alleen de tijdstippen gaan eraf. */
     delete lijst[i].op;
+    delete lijst[i].start;
   }
   vulGaten(lijst);
   ui.setPas = null;
@@ -7354,6 +7490,31 @@ function tikSet(id, nr, i) {
   }
 }
 
+/* Begin of Start: deze set loopt vanaf nu. Er loopt er maar één tegelijk;
+   een eerder begonnen set die nooit Klaar kreeg, telt niet meer als bezig.
+   Het gewicht en aantal worden meteen vastgelegd zoals ze in de regel staan,
+   zodat de set er bij Klaar precies zo uitziet. */
+function beginSet(id, nr, i) {
+  const oef = TRAINING[id].oefeningen[nr];
+  const schema = setSchema(oef);
+  if (!schema) return;
+  const w = setWaarde(id, oef[0], schema, i, vorigeSets(id, oef[0], dagenMetSets()));
+  stopLopendeSets(id);
+  const lijst = setsVan(vandaag(), id, oef[0], true);
+  lijst[i] = { n: w.n, start: Date.now() };
+  if (w.kg !== null) lijst[i].kg = w.kg;
+  vulGaten(lijst);
+  ui.setPas = null;
+  bewaar();
+  herteken(tekenTraining, 'oef:' + id + '-' + nr);
+}
+
+function stopLopendeSets(id) {
+  for (const oef of TRAINING[id].oefeningen) {
+    for (const s of setsVan(vandaag(), id, oef[0])) if (s && s.start && !s.op) delete s.start;
+  }
+}
+
 function pasSet(id, nr, i, veld, waarde) {
   if (!Number.isFinite(waarde) || waarde < 0) return;
   const oef = TRAINING[id].oefeningen[nr];
@@ -7363,6 +7524,7 @@ function pasSet(id, nr, i, veld, waarde) {
   const s = { n: w.n };
   if (w.kg !== null) s.kg = w.kg;
   if (w.op) s.op = w.op;
+  if (lijst[i] && lijst[i].start) s.start = lijst[i].start;
   s[veld] = Math.round(waarde * 100) / 100;
   lijst[i] = s;
   vulGaten(lijst);
@@ -7414,7 +7576,7 @@ function tekenSets(id, nr, schema, stand, eerder) {
       el('button', { type: 'button', tekst: nl(w.n), onclick: open,
                      class: 'setwaarde' + (w.n !== schema.n ? ' anders' : ''),
                      'aria-label': 'Aantal set ' + (i + 1) + ': ' + nl(w.n) + ', aanpassen' }),
-      el('button', { type: 'button', class: 'setvink', tekst: '✓',
+      el('button', { type: 'button', class: 'setvink' + netGetikt('set:' + sleutel), tekst: '✓',
                      'aria-pressed': w.op ? 'true' : 'false',
                      'aria-label': naam + ' set ' + (i + 1) + (w.op ? ' terugnemen' : ' afvinken'),
                      onclick: () => tikSet(id, nr, i) }),
@@ -7467,46 +7629,82 @@ function tekenRustbalk(stand, gedaanVandaag) {
      ook geen balk in de weg te hangen. */
   if (klaar && gedaanVandaag === stand.id) return null;
 
+  /* Vier standen, en de grote knop zegt steeds wat de volgende stap is
+     (29 november 2026, op Gerts verzoek: "ik klik op een vinkje en dan gaat
+     rust lopen, of hij zegt dat ik het gedaan heb als ik begin"):
+
+       nog niet begonnen  ->  Begin     (set 1 loopt)
+       bezig met een set  ->  Klaar     (set af, rust begint)
+       rust               ->  Start     (de volgende set loopt)
+       alle sets af       ->  Afronden  (de training telt mee)
+
+     Tot dan was er alleen Klaar, en heette de tijd sinds de vorige set
+     "rust", ook terwijl je de volgende al deed. Nu zijn bezig en rust twee
+     klokken, en weet de app wanneer je begint. */
+  const fase = klaar ? 'klaar' : stand.bezig ? 'bezig' : stand.gedaan ? 'rust' : 'begin';
+
   const balk = el('div', { class: 'rustbalk', role: 'group', 'aria-label': 'Lopende training' });
   const streep = el('i');
   streep.style.width = Math.round(100 * stand.gedaan / stand.totaal) + '%';
   balk.append(el('div', { class: 'rustvoortgang' }, [streep]));
 
   const voortgang = el('small');
-  voortgang.append(stand.gedaan + ' van ' + stand.totaal + ' sets · ');
+  voortgang.append(stand.gedaan + ' van ' + stand.totaal + ' sets');
   if (klaar) {
-    voortgang.append(Math.round((stand.laatste - stand.eerste) / 60000) + ' min');
-  } else {
-    voortgang.append(el('span', { id: 'rust-bezig', 'data-sinds': String(stand.eerste) }));
+    voortgang.append(' · ' + Math.round((stand.laatste - (stand.begin || stand.eerste)) / 60000) + ' min');
+  } else if (stand.begin) {
+    voortgang.append(' · ', el('span', { id: 'rust-bezig', 'data-sinds': String(stand.begin) }));
   }
 
-  let nu, knop;
+  let nu, knop, klok = null;
   if (klaar) {
     nu = [voortgang, el('b', { tekst: 'Alle sets af' }),
           el('span', { tekst: t.naam + ' zit erop' })];
-    knop = el('button', { type: 'button', class: 'rustknop tekst', tekst: 'Afvinken',
+    knop = el('button', { type: 'button', class: 'rustknop tekst', tekst: 'Afronden',
                           onclick: () => zetTraining(stand.id) });
   } else {
     const [nr, i] = stand.volgende;
     const oef = t.oefeningen[nr];
     const schema = setSchema(oef);
     const w = setWaarde(stand.id, oef[0], schema, i, vorigeSets(stand.id, oef[0], dagenMetSets()));
-    nu = [voortgang, el('b', { tekst: oef[0] }),
-          el('span', { tekst: 'set ' + (i + 1) + ' van ' + schema.aantal + ' · ' + setTekst(w, schema) })];
-    knop = el('button', { type: 'button', class: 'rustknop', tekst: '✓',
-                          'aria-label': 'Volgende set afvinken: ' + oef[0] + ' set ' + (i + 1),
-                          onclick: () => tikSet(stand.id, nr, i) });
+    const welke = 'set ' + (i + 1) + ' van ' + schema.aantal + ' · ' + setTekst(w, schema);
+    if (fase === 'bezig') {
+      klok = ['Bezig', stand.bezig];
+      nu = [voortgang, el('b', { tekst: oef[0] }), el('span', { tekst: welke })];
+      knop = el('button', { type: 'button', class: 'rustknop tekst klaarknop', tekst: '✓ Klaar',
+                            'aria-label': oef[0] + ' set ' + (i + 1) + ' klaar',
+                            onclick: () => tikSet(stand.id, nr, i) });
+    } else {
+      if (fase === 'rust') klok = ['Rust', stand.laatste];
+      nu = [voortgang, el('b', { tekst: (fase === 'begin' ? 'Eerst: ' : 'Straks: ') + oef[0] }),
+            el('span', { tekst: welke })];
+      knop = el('button', { type: 'button', class: 'rustknop tekst',
+                            tekst: fase === 'begin' ? '▶ Begin' : '▶ Start',
+                            'aria-label': (fase === 'begin' ? 'Begin met ' : 'Start ') + oef[0] + ' set ' + (i + 1),
+                            onclick: () => beginSet(stand.id, nr, i) });
+    }
   }
 
   balk.append(el('div', { class: 'rustbinnen' }, [
-    el('div', { class: 'rustklok' }, [
-      el('small', { tekst: 'Rust' }),
-      el('b', { id: 'rust-klok', 'data-sinds': String(stand.laatste) }),
-    ]),
+    klok ? el('div', { class: 'rustklok' + (klok[0] === 'Bezig' ? ' bezig' : '') }, [
+      el('small', { tekst: klok[0] }),
+      el('b', { id: 'rust-klok', 'data-sinds': String(klok[1]) }),
+    ]) : null,
     el('div', { class: 'rustnu' }, nu),
     knop,
   ]));
   return balk;
+}
+
+/* Welke training de balk toont. Ben je bezig, dan die. Zo niet, en is er
+   vandaag nog niets afgevinkt, dan de krachttraining die openstaat (bij
+   voorkeur die aan de beurt is): dan staat Begin al klaar. */
+function balkTraining(lopend, gedaanVandaag, voorstel) {
+  if (lopend) return lopend;
+  if (gedaanVandaag) return null;
+  const kandidaten = [voorstel && voorstel.id, ...TRAINING_VOLGORDE]
+    .filter(id => id && TRAINING[id].soort === 'kracht' && ui.blokOpen['tr-' + id]);
+  return kandidaten.length ? setStand(kandidaten[0]) : null;
 }
 
 function tekenTraining() {
@@ -7559,7 +7757,16 @@ function tekenTraining() {
     /* Een leeg vlak leest niet als een knop. Een open rondje wel, en het zegt
        meteen dat er nog niets is afgevinkt. */
     vink.textContent = gedaanVandaag === id ? '✓' : '○';
-    vink.addEventListener('click', () => zetTraining(id));
+    /* Dit rondje leek een startknop, maar betekent "hele training gedaan".
+       Bij een krachttraining waarvan nog geen set is afgevinkt vraagt hij het
+       daarom eerst; beginnen doe je met Begin onderin. Voor een dag waarop je
+       trainde zonder de app blijft het gewoon kunnen. */
+    vink.addEventListener('click', () => {
+      if (t.soort === 'kracht' && gedaanVandaag !== id && !setStand(id).gedaan &&
+          !confirm(t.naam + ' helemaal gedaan, zonder sets af te vinken?\n\n' +
+                   'Wil je beginnen, tik dan onderin op Begin.')) return;
+      zetTraining(id);
+    });
 
     const knop = document.createElement('button');
     knop.className = 'trainingnaam';
@@ -7594,12 +7801,26 @@ function tekenTraining() {
         if (schema && setsVan(vandaag(), id, naam).slice(0, schema.aantal)
               .filter(s => s && s.op).length >= schema.aantal) o.classList.add('klaar');
 
+        /* Een tik op de oefening draait de kaart om: op de achterkant staan de
+           uitleg en de tip (29 november 2026, Gerts keuze uit drie
+           3D-schetsen). Tot dan klapte de uitleg eronder open. Het plaatje en
+           de naam staan op beide kanten, zodat je weet waar je naar kijkt. */
+        const achter = !!ui.oefOpen[sleutel];
         const bovenkant = document.createElement('button');
-        bovenkant.className = 'oef-top';
-        bovenkant.innerHTML =
+        bovenkant.className = 'oef-top' + (achter ? ' achterkant' : '') +
+          (ui.draai === sleutel ? ' draait' : '');
+        if (ui.draai === sleutel) ui.draai = null;
+        bovenkant.setAttribute('aria-expanded', achter ? 'true' : 'false');
+        const picto =
           '<span class="picto"><svg viewBox="0 0 60 60" fill="none" stroke="currentColor" ' +
             'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
-            (PICTO[naam] || '') + '</svg></span>' +
+            (PICTO[naam] || '') + '</svg></span>';
+        if (achter) bovenkant.innerHTML = picto +
+          '<span class="oef-mid"><span class="oef-naam">' + naam + '</span>' +
+            '<span class="oef-uitleg">' + uitleg + '</span>' +
+            '<span class="oef-cue">' + tip + '</span></span>' +
+          '<span class="pijl terug" aria-hidden="true">&#8634;</span>';
+        else bovenkant.innerHTML = picto +
           '<span class="oef-mid"><span class="oef-naam">' + naam + '</span>' +
             '<span class="oef-kit">' + kit + '</span></span>' +
           /* "3 × 8 per been" op één regel duwt de naam over twee regels heen.
@@ -7611,16 +7832,10 @@ function tekenTraining() {
         bovenkant.dataset.sleutel = 'oef:' + sleutel;
         bovenkant.addEventListener('click', () => {
           ui.oefOpen[sleutel] = !ui.oefOpen[sleutel];
+          ui.draai = sleutel;
           herteken(tekenTraining, 'oef:' + sleutel);
         });
         o.append(bovenkant);
-
-        if (ui.oefOpen[sleutel]) {
-          const body = document.createElement('div');
-          body.className = 'oef-body';
-          body.innerHTML = '<p>' + uitleg + '</p><p class="cue">' + tip + '</p>';
-          o.append(body);
-        }
         /* De setregels staan er altijd, de uitleg alleen na een tik op de
            naam: tijdens het trainen wil je afvinken, niet lezen. */
         if (schema) o.append(tekenSets(id, n, schema, stand, eerder));
@@ -7649,7 +7864,7 @@ function tekenTraining() {
      in de schuur hangt -- daar lees je het één keer en niet honderd keer.
      Zet het niet terug bij een opruiming. */
 
-  const balk = tekenRustbalk(lopend, gedaanVandaag);
+  const balk = tekenRustbalk(balkTraining(lopend, gedaanVandaag, voorstel), gedaanVandaag);
   if (balk) stuk.append(balk);
   doel.classList.toggle('metbalk', !!balk);
   doel.replaceChildren(stuk);
