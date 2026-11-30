@@ -176,7 +176,10 @@
   /* Ringen en regels op Op Rij (29 november 2026). Elke ring is een ronde
      toets met dezelfde dikte als de tegels ervoor: een tik drukt hem in, en
      de ring eromheen loopt vanaf de oude stand vol. Uitleg bij ringBlok(). */
-  .ringen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 6px; }
+  /* Flex in plaats van een raster van drie: met vijf ringen staan de laatste
+     twee dan in het midden in plaats van links met een gat ernaast. */
+  .ringen { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 6px; }
+  .ringen > .ringknop { flex: 0 0 calc((100% - 12px) / 3); }
   .ringknop { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none;
     border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink);
     -webkit-tap-highlight-color: transparent; }
@@ -3821,9 +3824,13 @@ function afvalKort() {
 }
 
 /* Het blok met de ringen. Training brengt je naar het scherm Training (welke
-   van de drie het was kies je daar). Vegetarisch en Geen zoogdier sluiten
-   elkaar uit, zoals bij het oude Gegeten; Geen zoogdier heeft geen weekdoel
-   en dus geen ring, alleen het vinkje van vandaag.
+   van de drie het was kies je daar).
+
+   "Geen zoogdier" stond hier als zesde knop tot 30 november 2026. Gert haalde
+   hem eruit om dezelfde reden als eerder alcohol en chips: hij eet geen
+   zoogdieren meer, dus een vinkje ervoor is geen steun maar een herinnering.
+   Wat er als `eten: 'geen'` in de opslag staat, blijft daar en gaat mee in de
+   reservekopie.
 
    Tik je iets aan, dan loopt de ring vanaf waar hij stond vol naar de nieuwe
    stand: `ui.ringVan` onthoudt het oude stuk tot het opnieuw tekenen. */
@@ -3869,13 +3876,6 @@ function ringBlok(nu, d) {
       tekenVandaag();
     });
   }
-  ring('geen', 'Geen zoogdier', d.eten === 'geen', 0, 0, () => {
-    const r = dag(nu, true);
-    r.eten = r.eten === 'geen' ? null : 'geen';
-    if (r.eten) ui.net = 'ring:geen';
-    bewaar();
-    tekenVandaag();
-  });
 
   return paneel('Vandaag en deze week', langeDatum(nu), [
     el('div', { class: 'ringen' }, knoppen),
