@@ -2330,14 +2330,28 @@ function bewaarWissel(it) {
    nergens geteld. Het weekritme blijft zichtbaar in de regel eronder en in de
    bolletjes die er al waren.
 
-   Wil je hem volgende maand opnieuw: pas deze vier regels aan. Staat de datum
-   van vandaag erbuiten, dan is het paneel er gewoon niet. */
+   Sinds 1 december 2026 loopt hij elke maand door (Gerts wens): de naam, het
+   begin, het eind en het doel rekent hij uit de datum van vandaag. Het doel is
+   vijf per week omgerekend naar de lengte van de maand, afgerond: 31 dagen is
+   22, 30 dagen is 21, februari is 20. Het zijn `get`-velden en geen vaste
+   waarden, zodat een app die over de maandgrens open blijft staan vanzelf de
+   nieuwe maand pakt. Elke maand een eigen confetti bij het halen, want
+   `vierAls()` onthoudt hem per begindatum.
+
+   Wil je hem ooit stoppen: laat `uitdagingLoopt()` false teruggeven, dan is
+   het paneel er niet. */
 const UITDAGING = {
-  naam: 'November',
-  van: '2026-11-01',
-  tot: '2026-11-30',
-  doel: 21,          // vijf per week over dertig dagen
   perWeek: 5,
+  get van() { return vandaag().slice(0, 8) + '01'; },
+  get tot() {
+    const [jaar, maand] = vandaag().split('-').map(Number);
+    return vandaag().slice(0, 8) + String(new Date(jaar, maand, 0).getDate()).padStart(2, '0');
+  },
+  get naam() {
+    const m = MAANDEN[Number(vandaag().slice(5, 7)) - 1];
+    return m[0].toUpperCase() + m.slice(1);
+  },
+  get doel() { return Math.round(Number(this.tot.slice(8)) * this.perWeek / 7); },
 };
 
 function uitdagingLoopt() {
@@ -2410,13 +2424,11 @@ function tekenUitdaging() {
   const dagenOver = 7 - ((alsDatum(nu) - alsDatum(maandag)) / 86400000);
   const tekort = UITDAGING.perWeek - dezeWeek;
   let week;
-  if (maandag < UITDAGING.van) {
-    /* De eerste dagen vallen in een week die grotendeels vóór de challenge
-       ligt. Die afrekenen op vijf is onzin: op zondag 1 november zou er
-       "vijf haal je niet meer" staan over een week die voor zes zevende in
-       oktober zat. Dus tellen we hem niet mee en zeggen we wanneer het begint. */
-    week = 'De eerste hele week begint maandag';
-  } else if (tekort <= 0) {
+  /* Tot 1 december 2026 sloeg hij hier de week over waarin de challenge begon:
+     op zondag 1 november zat die week voor zes zevende in oktober, toen er nog
+     geen challenge was. Nu hij elke maand doorloopt, loopt het weekritme
+     gewoon door over de maandgrens, net als bij de ringen op Op Rij. */
+  if (tekort <= 0) {
     week = 'Deze week binnen — ' + dezeWeek + ' van ' + UITDAGING.perWeek;
   } else if (tekort > dagenOver) {
     week = 'Deze week ' + dezeWeek + ' van ' + UITDAGING.perWeek +
