@@ -2359,6 +2359,15 @@ function uitdagingLoopt() {
   return nu >= UITDAGING.van && nu <= UITDAGING.tot;
 }
 
+/* Hoeveel trainingen je volgens schema al had moeten hebben. Dat telt de dagen
+   tot en met gisteren, niet vandaag: op 1 december om acht uur 's ochtends
+   stond er anders "1 achter op schema", terwijl de dag nog moest beginnen
+   (Gert vroeg terecht waarom). Train je vandaag, dan sta je er meteen voor. */
+function uitdagingVerwacht(nu) {
+  const af = Number(nu.slice(8)) - 1;
+  return Math.round(af / Number(UITDAGING.tot.slice(8)) * UITDAGING.doel);
+}
+
 function uitdagingGedaan() {
   let n = 0;
   for (const datum in st.dagen) {
@@ -2407,9 +2416,7 @@ function tekenUitdaging() {
   /* Hoeveel dagen van de maand zijn om, inclusief vandaag. Daarmee reken je uit
      of je op schema ligt -- en dat is de enige cijferregel die je op een
      donderdag echt helpt. */
-  const dagNr = Number(nu.slice(8)) ;
-  const totaal = Number(UITDAGING.tot.slice(8));
-  const verwacht = Math.round(dagNr / totaal * UITDAGING.doel);
+  const verwacht = uitdagingVerwacht(nu);
   const verschil = gedaan - verwacht;
 
   const vak = el('div', { class: 'uitdaging' });
@@ -3773,9 +3780,12 @@ function tekenVandaag() {
      niet elke dag telt (de challenge, wegen, de bak) als een smalle regel
      die openklapt. Alles van vroeger is er nog; het staat alleen anders.
 
-     Wat dringt, staat bovenaan: de bak die vandaag of morgen aan de weg moet,
-     en het wegen als dat vandaag nog niet gebeurd is (dat was het duwtje van
-     het oude blok Meten). */
+     Wat dringt, staat bovenaan: de bak die vandaag of morgen aan de weg moet.
+
+     Sinds 1 december 2026 is de volgorde daaronder Gerts eigen keuze: de
+     ringen, dan de maandchallenge, dan Wegen, dan de taken. Wegen staat daar
+     altijd, ook als het nog moet; dan in de warme kleur met "vandaag nog
+     niet". Daarvoor stond het dan bovenaan en de challenge onder de taken. */
   const afvalkaart = tekenAfval();
   const afvalDringt = afvalkaart && afvalkaart.dataset.dringt === '1';
   const meting = tekenMeting();
@@ -3783,13 +3793,14 @@ function tekenVandaag() {
   const uitdaging = tekenUitdaging();
 
   if (afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart, true));
-  if (meting && !gewogen) doel.appendChild(klapRegel('meten', 'Wegen', 'vandaag nog niet', meting, true));
 
   doel.appendChild(ringBlok(nu, d));
+  if (uitdaging) doel.appendChild(klapRegel('uitdaging', UITDAGING.naam, uitdagingKort(), uitdaging));
+  if (meting) doel.appendChild(gewogen
+    ? klapRegel('meten', 'Wegen', metingKort(), meting)
+    : klapRegel('meten', 'Wegen', 'vandaag nog niet', meting, true));
   doel.appendChild(tekenTaken());
 
-  if (uitdaging) doel.appendChild(klapRegel('uitdaging', UITDAGING.naam, uitdagingKort(), uitdaging));
-  if (meting && gewogen) doel.appendChild(klapRegel('meten', 'Wegen', metingKort(), meting));
   if (afvalkaart && !afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart));
 
   doel.appendChild(tekenVerjaardagen());
@@ -3815,7 +3826,7 @@ function klapRegel(sleutel, titel, kort, blok, nadruk) {
 function uitdagingKort() {
   const nu = vandaag();
   const gedaan = uitdagingGedaan();
-  const verwacht = Math.round(Number(nu.slice(8)) / Number(UITDAGING.tot.slice(8)) * UITDAGING.doel);
+  const verwacht = uitdagingVerwacht(nu);
   const verschil = gedaan - verwacht;
   return gedaan + ' van ' + UITDAGING.doel + ' · ' +
     (verschil === 0 ? 'op schema' : verschil > 0 ? verschil + ' voor' : -verschil + ' achter');
