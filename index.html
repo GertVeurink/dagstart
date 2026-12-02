@@ -510,6 +510,29 @@
   .tb-klein svg { display: block; width: 100%; height: 76px; overflow: visible; }
   .tb-balk { stroke: var(--accent); stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .36; }
   .tb-balk.top { opacity: 1; }
+  /* Voornemens (2 december 2026): per doel een kleine grafiek met de
+     stippellijn van het schema en je eigen lijn, allemaal op dezelfde as van
+     1 december tot 1 juli. Achter op schema krijgt geen rood: het is een
+     tempo, geen oordeel. */
+  .vn-doel { padding: 12px 0 13px; border-bottom: 1px solid var(--line); }
+  .vn-doel:first-child { padding-top: 2px; }
+  .vn-kop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .vn-kop .naam { font-size: 15px; font-weight: 600; }
+  .vn-kop .stand { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+                   white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+  .vn-doel .tb-grafiek { margin-top: 8px; }
+  .vn-doel .tb-grafiek svg { height: 58px; }
+  .vn-status { font-size: 12.5px; color: var(--ink-3); margin-top: 7px; }
+  .vn-status.voor { color: var(--accent-ink); }
+  .tb-punt.klein { stroke-width: 5; }
+  .tb-punt.vn-eind { stroke: var(--line-2); stroke-width: 8; }
+  .vn-maanden { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; text-align: center; }
+  .vn-bak { height: 46px; border-radius: 6px; background: var(--panel-2); position: relative; overflow: hidden; }
+  .vn-bak i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); opacity: .36; }
+  .vn-maand.vol .vn-bak i { opacity: 1; }
+  .vn-maand.loopt .vn-bak { box-shadow: inset 0 0 0 1px var(--accent); }
+  .vn-maand span { display: block; font-size: 11.5px; color: var(--ink-2); margin-top: 4px; }
+  .vn-maand small { display: block; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .tb-letters { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center;
                 font-size: 11.5px; font-weight: 600; color: var(--ink-2); margin-top: 4px; }
   .tb-klein .bijschrift { font-size: 11.5px; color: var(--ink-3); margin-top: 5px; line-height: 1.4; }
@@ -1854,7 +1877,7 @@ const TRAINING = {
     oefeningen: [
       ['Deadlift', 'halter 60 kg (stang + 2 × 20)', '3 × 5',
        'Stang op de grond boven het midden van je voeten, schenen er bijna tegenaan. Buig door je heupen én je knieën en pak de stang net buiten je benen. Trek je schouderbladen omlaag (oksels naar je achterzakken) en trek de stang omhoog tot hij tegen de schijven klikt, zonder dat hij al van de grond komt. Dan een grote hap lucht in je buik, adem vast, buik hard. Duw nu de grond van je af en houd de stang tegen je benen; bovenin sta je rechtop, zonder achterover te hangen, en pas daar adem je uit. Terug gaat andersom: eerst je heupen naar achteren, dan langs je knieën omlaag. Elke herhaling staat hij even stil op de grond, en voor de volgende zet je de lucht en de spanning opnieuw.',
-       'Doel voor 1 juni 2027: 120 kg × 5. De zwaarste til van de week, dus de eerste van de dag. Je begon op 2 december op 60 kg; leg er elke A-dag 10 bij, zolang de laatste herhaling eruitziet als de eerste. 70 is 2 × 25, 80 is 2 × 25 plus 2 × 5, 90 met 2 × 10, 100 met 2 × 15. Wordt hij trager of buigt je rug mee, dan is 10 kg per keer voorbij: blijf op dat gewicht en bouw op naar 3 × 8, dan pas weer 10 erbij op 3 × 5. Voel je het in je onderrug, dan zit het bijna altijd in één van drie dingen: je heupen staan bij de start te hoog (dan wordt het een stijve-benenlift), de stang komt los van je benen, of de spanning is weg voordat hij van de grond komt. Een licht vermoeid gevoel daar mag, een scherpe of uitstralende pijn niet: dan stop je. Zet je telefoon eens van opzij neer en film een set; dat zegt meer dan elk gevoel. Klemmen erop, en sta op de tegels en niet op de mat: die schuift.'],
+       'Doel voor 1 juli 2027: 120 kg × 5. De zwaarste til van de week, dus de eerste van de dag. Je begon op 2 december op 60 kg; leg er elke A-dag 10 bij, zolang de laatste herhaling eruitziet als de eerste. 70 is 2 × 25, 80 is 2 × 25 plus 2 × 5, 90 met 2 × 10, 100 met 2 × 15. Wordt hij trager of buigt je rug mee, dan is 10 kg per keer voorbij: blijf op dat gewicht en bouw op naar 3 × 8, dan pas weer 10 erbij op 3 × 5. Voel je het in je onderrug, dan zit het bijna altijd in één van drie dingen: je heupen staan bij de start te hoog (dan wordt het een stijve-benenlift), de stang komt los van je benen, of de spanning is weg voordat hij van de grond komt. Een licht vermoeid gevoel daar mag, een scherpe of uitstralende pijn niet: dan stop je. Zet je telefoon eens van opzij neer en film een set; dat zegt meer dan elk gevoel. Klemmen erop, en sta op de tegels en niet op de mat: die schuift.'],
       ['Bulgarian split squat', 'dumbbells 7,5 kg · bank', '3 × 8 per been',
        'Rug naar de bank, een grote stap ervandaan. Wreef van je achterste voet op de bank. Zak recht omlaag tot je voorste bovenbeen horizontaal is — knie boven je voet, romp rechtop. Omhoog via je voorste hiel.',
        'De vaste van 7,5 kg: eenbenig maakt die ineens wél zwaar. Haal je 3 × 8 per been met gemak, dan zijn de verstelbare van 11 kg de volgende stap. Daarna houd je geen dumbbells meer vast maar een bumperschijf, met twee handen tegen je borst: 15, dan 20, dan 25 kg. Dat is meteen makkelijker in balans, want het gewicht zit voor je in plaats van naast je. Wordt dat ook licht, dan eerst langzamer omlaag (drie tellen) voordat je zwaarder gaat.'],
@@ -1869,7 +1892,7 @@ const TRAINING = {
        'Borsthoogte is het mooiste, heuphoogte werkt ook — het trekt dan iets schuiner, dat merk je nauwelijks. De zwarte is één dikker dan de rode, en dat is hier de bovengrens: het tegenhouden ís de oefening, er beweegt verder niets. Let dus op je romp en niet op de lus — ga je draaien of kantelen, dan pak je de rode terug. Zwaarder maken gaat beter door verder van het ankerpunt af te gaan staan, dan is het nog steeds jij die het tegenhoudt.'],
       ['Plank', '—', '3 × 45 sec',
        'Op je onderarmen, lichaam één rechte lijn van hoofd tot hielen. Billen aanspannen, buik intrekken.',
-       'Zakt je bekken door, dan stop je — niet doorbijten met een holle rug. Boven de minuut wordt dit vooral een kwestie van volhouden en traint het niets extra’s meer. Is 45 seconden drie keer makkelijk, maak hem dan zwaarder in plaats van langer: voeten op de bank, of om en om een voet van de grond.'],
+       'Zakt je bekken door, dan stop je — niet doorbijten met een holle rug. Doel voor 1 juli 2027: 3 × 1 minuut. Boven de minuut wordt dit vooral een kwestie van volhouden en traint het niets extra’s meer. Is een minuut drie keer makkelijk, maak hem dan zwaarder in plaats van langer: voeten op de bank, of om en om een voet van de grond.'],
       ['Boksbal', 'punchingbal · bandages', '3 × 1 min',
        'De afsluiter. Korte, snelle stoten en de bal in beweging houden — hij komt terug, dus je raakt hem op het ritme in plaats van zo hard mogelijk. Blijf zelf ook bewegen: linksom, rechtsom, met je voeten mee. Een minuut aan, een minuut rust, drie keer.',
        'Dit is een bal op een voet, geen stootzak: vol doorhalen kiepert hem om en zet alles op je pols. Het ritme en je schouders zijn hier de training, niet de klap. Bandages om, ook voor één minuut. De eerste die je overslaat als je weinig tijd hebt.'],
@@ -1880,7 +1903,7 @@ const TRAINING = {
     oefeningen: [
       ['Bankdrukken', 'halter 30 kg (stang + 2 × 5) · halterbank met rek', '3 × 8',
        'Uit het rek, niet van de grond: leg de haken zo dat je de halter met gestrekte armen net van de steunen tilt. Plat op de bank, voeten op de grond. Halter zakt gecontroleerd tot je borst, ellebogen ongeveer 45 graden van je lichaam — niet wijd opzij. Duw omhoog en leg hem na de laatste herhaling terug in het rek.',
-       'Je traint alleen, dus de laatste herhaling moet er een zijn die je zéker haalt, nooit tot je er een mist. Daarom hier géén klemmen op de stang: kom je onder de stang klem te zitten, dan kantel je hem en glijden de schijven eraf. Met klemmen erop lig je eronder. De volgende stap is 40 kg, een derde erbij. Bouw daarom eerst op naar 3 × 12 op 30, en begin op 40 weer bij 3 × 5. Gaat dat niet schoon, dan nog een week 30.'],
+       'Doel voor 1 juli 2027: 60 kg × 5. Je traint alleen, dus de laatste herhaling moet er een zijn die je zéker haalt, nooit tot je er een mist. Daarom hier géén klemmen op de stang: kom je onder de stang klem te zitten, dan kantel je hem en glijden de schijven eraf. Met klemmen erop lig je eronder. De volgende stap is 40 kg, een derde erbij. Bouw daarom eerst op naar 3 × 12 op 30, en begin op 40 weer bij 3 × 5. Gaat dat niet schoon, dan nog een week 30.'],
       ['Push-ups', 'halter in het rek', '4 × 6',
        'Leg de halter in het rek op borsthoogte en pak hem iets breder dan je schouders. Lichaam één rechte lijn: billen aanspannen, buik vast, geen doorhangende heupen. Zak in drie tellen tot je borst de stang raakt, duw in één tel omhoog. Gaat dat vier series lang schoon, leg de stang dan een gaatje lager.',
        'Niet op je knieën en niet drie keer tot het niet meer gaat. Je knieën veranderen de lijn van je lichaam, dus je traint iets anders dan wat je wilt kunnen; en tot mislukkens toe duwen maakt je vooral moe. Vier series van zes die je schoon haalt, met de stang steeds een gaatje lager, brengen je in een paar maanden op de grond. Daar kun je elke week iets aan zien, en dat is precies wat een zware oefening nodig heeft.'],
@@ -4922,6 +4945,247 @@ function tbLopen(nu) {
   ]);
 }
 
+/* ---------- voornemens voor 1 juli 2027 ----------
+
+   Gert koos op 2 december 2026 een handvol doelen, allemaal op dezelfde datum,
+   en vroeg om ze te kunnen zien zoals de lijnen hieronder: een stippellijn
+   waar je volgens schema moet zijn, en een lijn waar je echt bent.
+
+   De stippellijn is bewust geen rechte streep maar een bocht die afvlakt. Zo
+   gaat vooruitgang: de eerste maanden gaat het hard (beginnerswinst bij
+   kracht, het eerste vocht en vet bij afvallen), en hoe dichter bij het doel,
+   hoe trager elke stap. Een rechte lijn zou je in december achter laten lopen
+   op iets dat in juni pas moeilijk wordt, en in mei voor terwijl het daar
+   juist zwaar is. `bocht` zegt per doel hoe snel het afvlakt: bij kracht het
+   sterkst, want daar is het verschil tussen het begin en later het grootst.
+
+   Alles telt vanaf 1 december 2026. De startwaarde komt uit je eigen
+   gegevens van rond die dag; bij de halteroefeningen en de plank staat hij
+   vast, omdat die toen nog niet per set werden bijgehouden.
+
+   Waarom de getallen deze zijn, staat in CLAUDE.md onder "Voornemens 2027". */
+const VOORNEMENS = { van: '2026-12-01', op: '2027-07-01', opWoord: '1 juli' };
+
+const VOORNEMEN_LIJST = [
+  { id: 'gewicht', naam: 'Gewicht', doel: AMBITIE.gewicht, beter: 'lager', bocht: 1.2,
+    marge: 0.5, toon: v => nl(v) + ' kg', reeks: () => vnGewicht() },
+  { id: 'buik', naam: 'Buikomvang', doel: AMBITIE.buik, beter: 'lager', bocht: 1.2,
+    marge: 1, toon: v => nl(v) + ' cm', reeks: () => vnMeting('buik') },
+  { id: 'deadlift', naam: 'Deadlift', doel: 120, start: 60, beter: 'hoger', bocht: 2.2,
+    marge: 2.5, toon: v => nl(v) + ' kg', staart: ' × 5', reeks: () => vnSets('a', 'Deadlift', 5) },
+  { id: 'bank', naam: 'Bankdrukken', doel: 60, start: 30, beter: 'hoger', bocht: 2,
+    marge: 2.5, toon: v => nl(v) + ' kg', staart: ' × 5', reeks: () => vnSets('b', 'Bankdrukken', 5) },
+  { id: 'vijf', naam: '5 km', doel: 28.5, beter: 'lager', bocht: 1.5,
+    marge: 0.25, toon: v => looptijdTekst(v), reeks: () => vnRondjes() },
+  /* De 10 km is een afstand om naartoe te bouwen: de lijn is hoe ver je lange
+     dag komt. Gehaald is hij pas als je de 10 km ook onder de 65 minuten
+     loopt; dat is een tussenstap naar onder het uur op 1 oktober. */
+  { id: 'tien', naam: '10 km', doel: 10, start: LOOPDOEL.rondje, beter: 'hoger', bocht: 1.5,
+    marge: 0.5, toon: v => nl(v) + ' km', doelTekst: '10 km onder 65 min',
+    reeks: () => vnLopen(), gehaald: () => vnTienGehaald() },
+  /* Een minuut en niet langer: de tip bij de plank zegt al dat het daarboven
+     niets extra's traint. Daarna wordt hij zwaarder, niet langer. */
+  { id: 'plank', naam: 'Plank', doel: 60, start: 45, beter: 'hoger', bocht: 1.5,
+    marge: 5, toon: v => Math.round(v) + ' sec', staart: '', doelTekst: '3 × 1 min',
+    reeks: () => vnSets('a', 'Plank', 0) },
+];
+
+/* Het weekgemiddelde van je gewicht, teruggeteld vanaf vandaag in stappen
+   van zeven dagen, zoals de grote gewichtslijn. Plus het gemiddelde van de
+   week tot 1 december als beginpunt. */
+function vnGewicht() {
+  const nu = vandaag(), uit = [];
+  for (let d = nu; d > VOORNEMENS.van; d = plusDagen(d, -7)) {
+    const g = tbGewicht(d);
+    if (g != null) uit.unshift([d, g]);
+  }
+  const begin = tbGewicht(VOORNEMENS.van);
+  if (begin != null) uit.unshift([VOORNEMENS.van, begin]);
+  return uit;
+}
+
+/* Een meting (de buik) vanaf 1 december, en de laatste van daarvoor als
+   beginpunt. */
+function vnMeting(veld) {
+  const alles = reeksVan(veld);
+  const na = alles.filter(p => p[0] >= VOORNEMENS.van);
+  const voor = alles.filter(p => p[0] < VOORNEMENS.van).pop();
+  return voor ? [[VOORNEMENS.van, voor[1]]].concat(na) : na;
+}
+
+/* Per trainingsdag het zwaarste gewicht waarmee je een afgevinkte set van
+   minstens `minN` herhalingen deed. Bij de plank (minN 0) de langste set. */
+function vnSets(id, naam, minN) {
+  const uit = [];
+  for (const d of Object.keys(st.dagen).sort()) {
+    if (d < VOORNEMENS.van) continue;
+    let best = null;
+    for (const s of setsVan(d, id, naam)) {
+      if (!s || !s.op) continue;
+      const v = minN ? (Number.isFinite(s.kg) && s.n >= minN ? s.kg : null) : s.n;
+      if (Number.isFinite(v) && (best == null || v > best)) best = v;
+    }
+    if (best != null) uit.push([d, best]);
+  }
+  return uit;
+}
+
+/* Je rondjes, omgerekend naar de tijd voor precies 5 km, met het laatste
+   rondje van vóór 1 december als beginpunt. */
+function vnRondjes() {
+  const alles = rondjes().slice().reverse()
+    .map(d => [d, tempoVan(st.dagen[d].loop) * LOOPDOEL.afstand]);
+  const na = alles.filter(p => p[0] >= VOORNEMENS.van);
+  const voor = alles.filter(p => p[0] < VOORNEMENS.van).pop();
+  return voor ? [[VOORNEMENS.van, voor[1]]].concat(na) : na;
+}
+
+/* De langste loop tot dan toe, vanaf 1 december: een punt bij elke keer dat
+   je verder kwam dan ooit. Niet elke loop, want dan springt de lijn tussen je
+   rondje van 5 km en de lange dag op en neer, en stond je na elk rondje
+   "achter op schema". */
+function vnLopen() {
+  const uit = [];
+  let langst = 0;
+  for (const d of loopDagen().slice().reverse()) {
+    const km = st.dagen[d].loop.km;
+    if (d >= VOORNEMENS.van && km > langst + 0.05) uit.push([d, km]);
+    langst = Math.max(langst, km);
+  }
+  return uit;
+}
+
+function vnTienGehaald() {
+  return loopDagen().some(d => d >= VOORNEMENS.van && st.dagen[d].loop.km >= 9.9 &&
+    st.dagen[d].loop.min / st.dagen[d].loop.km * 10 <= 65);
+}
+
+/* Waar de stippellijn op een dag staat. */
+function vnSchema(v, start, datum) {
+  const f = Math.max(0, Math.min(1, dagenTussen(VOORNEMENS.van, datum) /
+                                    dagenTussen(VOORNEMENS.van, VOORNEMENS.op)));
+  return start + (v.doel - start) * (1 - Math.exp(-v.bocht * f)) / (1 - Math.exp(-v.bocht));
+}
+
+function tbVoornemen(v, nu, metAs) {
+  const reeks = v.reeks();
+  const start = v.start != null ? v.start : (reeks.length ? reeks[0][1] : null);
+  const kop = (stand) => el('div', { class: 'vn-kop' }, [
+    el('span', { class: 'naam', tekst: v.naam }),
+    el('span', { class: 'stand', tekst: stand }),
+  ]);
+  const doelTekst = v.doelTekst || (v.toon(v.doel) + (v.staart || ''));
+  if (start == null) {
+    return el('div', { class: 'vn-doel' }, [kop('doel ' + doelTekst),
+      el('div', { class: 'vn-status', tekst: 'Nog geen gegevens sinds 1 december.' })]);
+  }
+
+  const totaal = dagenTussen(VOORNEMENS.van, VOORNEMENS.op);
+  const x = d => Math.max(0, Math.min(100, dagenTussen(VOORNEMENS.van, d) / totaal * 100));
+  const schema = [];
+  for (let i = 0; i <= 40; i++) {
+    const d = plusDagen(VOORNEMENS.van, Math.round(totaal * i / 40));
+    schema.push([x(d), vnSchema(v, start, d)]);
+  }
+  /* Bij de halteroefeningen en de plank staat de start vast; die zet het
+     begin van je eigen lijn op 1 december, zodat ook één training al een
+     lijn geeft. */
+  const punten = v.start != null ? [[VOORNEMENS.van, v.start]].concat(reeks) : reeks.slice();
+  let laag = Infinity, hoog = -Infinity;
+  for (const p of schema) { laag = Math.min(laag, p[1]); hoog = Math.max(hoog, p[1]); }
+  for (const p of punten) { laag = Math.min(laag, p[1]); hoog = Math.max(hoog, p[1]); }
+  const bereik = Math.max(hoog - laag, v.marge * 2);
+  const y = w => 90 - (w - laag) / bereik * 80;
+
+  const vlak = [
+    svgEl('line', { class: 'tb-raster', x1: 0, y1: 100, x2: 100, y2: 100 }),
+    svgEl('line', { class: 'tb-raster', x1: x(nu), y1: 0, x2: x(nu), y2: 100 }),
+    svgEl('path', { class: 'tb-lijn verwacht', d: 'M' + schema.map(p => p[0].toFixed(2) + ' ' + y(p[1]).toFixed(2)).join(' L') }),
+    tbPunt(100, y(v.doel), 'vn-eind'),
+  ];
+  const xy = punten.map(p => [x(p[0]), y(p[1])]);
+  if (xy.length > 1) vlak.push(svgEl('path', { class: 'tb-lijn', d: tbBocht(xy) }));
+  xy.forEach((p, i) => {
+    const laatste = i === xy.length - 1;
+    if (laatste) vlak.push(tbPunt(p[0], p[1], 'rand nu'));
+    vlak.push(tbPunt(p[0], p[1], laatste ? 'nu' : 'klein'));
+  });
+
+  const nuWaarde = punten[punten.length - 1];
+  const verschil = (v.beter === 'hoger' ? 1 : -1) * (nuWaarde[1] - vnSchema(v, start, nuWaarde[0]));
+  const behaald = v.gehaald ? v.gehaald()
+    : (v.beter === 'hoger' ? nuWaarde[1] >= v.doel : nuWaarde[1] <= v.doel);
+  let status, klasse = '';
+  if (behaald) { status = 'Gehaald.'; klasse = 'voor'; }
+  else if (!reeks.length) status = 'Nog niets bijgehouden sinds 1 december.';
+  else if (Math.abs(verschil) < v.marge) status = 'Op schema.';
+  else {
+    const hoeveel = v.id === 'vijf' ? Math.round(Math.abs(verschil) * 60) + ' sec'
+                  : v.staart ? Math.round(Math.abs(verschil)) + ' kg'
+                  : v.toon(Math.abs(verschil));
+    status = hoeveel + (verschil > 0 ? ' voor op schema.' : ' achter op schema.');
+    klasse = verschil > 0 ? 'voor' : '';
+  }
+
+  const maat = el('span', { class: 'maat', style: 'top:calc(' + y(v.doel).toFixed(1) + '% - 6px)',
+    tekst: v.id === 'vijf' ? looptijdTekst(v.doel) : nl(v.doel) });
+  return el('div', { class: 'vn-doel' }, [
+    kop(v.toon(nuWaarde[1]) + '  →  ' + doelTekst),
+    el('div', { class: 'tb-grafiek' }, [tbVlak(vlak), maat]),
+    metAs ? el('div', { class: 'tb-as' }, [
+      el('span', { tekst: '1 dec' }),
+      el('span', { class: 'midden', style: 'left:' + x(nu).toFixed(1) + '%', tekst: 'vandaag' }),
+      el('span', { tekst: VOORNEMENS.opWoord }),
+    ]) : null,
+    el('div', { class: 'vn-status ' + klasse, tekst: status }),
+  ]);
+}
+
+/* De maandstippen: per maand een staafje, vol als je het maanddoel haalde
+   (vijf per week, omgerekend naar de lengte van de maand). */
+function tbVoornemenMaanden(nu) {
+  const g = GEWOONTES.find(x => x.id === 'training');
+  const kolommen = [];
+  const volle = [];
+  for (let i = 0; i < 7; i++) {
+    const eerste = new Date(alsDatum(VOORNEMENS.van).getFullYear(), alsDatum(VOORNEMENS.van).getMonth() + i, 1);
+    const jaar = eerste.getFullYear(), maand = eerste.getMonth();
+    const lengte = new Date(jaar, maand + 1, 0).getDate();
+    const van = jaar + '-' + String(maand + 1).padStart(2, '0') + '-01';
+    const tot = van.slice(0, 8) + String(lengte).padStart(2, '0');
+    const doel = Math.round(lengte * UITDAGING.perWeek / 7);
+    let n = 0;
+    for (let d = van; d <= tot && d <= nu; d = plusDagen(d, 1)) if (gedaanOp(d, g)) n++;
+    const loopt = van <= nu && nu <= tot;
+    if (n >= doel) volle.push(MAANDEN[maand]);
+    const hoogte = Math.min(1, n / doel) * 100;
+    kolommen.push(el('div', { class: 'vn-maand' + (loopt ? ' loopt' : '') + (n >= doel ? ' vol' : '') }, [
+      el('div', { class: 'vn-bak' }, [el('i', { style: 'height:' + hoogte.toFixed(1) + '%' })]),
+      el('span', { tekst: MAANDEN[maand] === 'maart' ? 'mrt' : MAANDEN[maand].slice(0, 3) }),
+      el('small', { tekst: van <= nu ? n + '/' + doel : String(doel) }),
+    ]));
+  }
+  /* Alleen de maanden noemen die vol zijn: een rij van wat er mislukte
+     helpt niemand de volgende maand in. */
+  const status = volle.length ? 'Vol: ' + volle.join(', ') + '.' : 'Nog geen volle maand.';
+  return el('div', { class: 'vn-doel' }, [
+    el('div', { class: 'vn-kop' }, [el('span', { class: 'naam', tekst: 'Elke maand de stippen vol' }),
+      el('span', { class: 'stand', tekst: '5 per week' })]),
+    el('div', { class: 'vn-maanden' }, kolommen),
+    el('div', { class: 'vn-status' + (volle.length ? ' voor' : ''), tekst: status }),
+  ]);
+}
+
+function tbVoornemens(nu) {
+  if (nu > VOORNEMENS.op) return null;
+  const rijen = VOORNEMEN_LIJST.map((v, i) => tbVoornemen(v, nu, i === 0));
+  rijen.push(tbVoornemenMaanden(nu));
+  rijen.push(el('p', { class: 'tb-noot', tekst: 'De stippellijn is waar je volgens schema zit: hij vlakt af, ' +
+    'want de eerste maanden gaat het het hardst. De doorgetrokken lijn is waar je echt bent. ' +
+    'Gewicht is een weekgemiddelde, de 5 km je rondje omgerekend, kracht je zwaarste set van vijf.' }));
+  return paneel('Voornemens', VOORNEMENS.opWoord + ' 2027', rijen);
+}
+
 /* Eén regel per week, die openklapt tot de stippen per gewoonte (29 november
    2026). De stippen onder elkaar waren dezelfde informatie als de staafjes
    bij "Per gewoonte", en maakten het blad drie schermen lang. */
@@ -4958,6 +5222,9 @@ function tekenTerugblik() {
   const eerste = eersteKeren();
   let begin = null;
   for (const id in eerste) if (eerste[id] && (!begin || eerste[id] < begin)) begin = eerste[id];
+  /* De voornemens bovenaan: dat is waar de rest naartoe werkt. */
+  const voornemens = tbVoornemens(nu);
+  if (voornemens) doel.appendChild(voornemens);
   if (begin && begin <= nu) {
     doel.appendChild(tbOverzicht(begin, nu, eerste));
     const lopen = tbLopen(nu);
