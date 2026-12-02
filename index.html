@@ -526,7 +526,7 @@
   .vn-status.voor { color: var(--accent-ink); }
   .tb-punt.klein { stroke-width: 5; }
   .tb-punt.vn-eind { stroke: var(--line-2); stroke-width: 8; }
-  .vn-maanden { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; text-align: center; }
+  .vn-maanden { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-top: 10px; text-align: center; }
   .vn-bak { height: 46px; border-radius: 6px; background: var(--panel-2); position: relative; overflow: hidden; }
   .vn-bak i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); opacity: .36; }
   .vn-maand.vol .vn-bak i { opacity: 1; }
@@ -4959,12 +4959,11 @@ function tbLopen(nu) {
    juist zwaar is. `bocht` zegt per doel hoe snel het afvlakt: bij kracht het
    sterkst, want daar is het verschil tussen het begin en later het grootst.
 
-   Alles telt vanaf 1 december 2026. De startwaarde komt uit je eigen
-   gegevens van rond die dag; bij de halteroefeningen en de plank staat hij
-   vast, omdat die toen nog niet per set werden bijgehouden.
+   Elke lijn begint waar je begon (zie `vnBegin()`); de vaste startwaarden
+   hieronder gelden alleen zolang er van dat doel nog niets is bijgehouden.
 
    Waarom de getallen deze zijn, staat in CLAUDE.md onder "Voornemens 2027". */
-const VOORNEMENS = { van: '2026-12-01', op: '2027-07-01', opWoord: '1 juli' };
+const VOORNEMENS = { vroegst: '2026-10-01', van: '2026-12-01', op: '2027-07-01', opWoord: '1 juli' };
 
 const VOORNEMEN_LIJST = [
   { id: 'gewicht', naam: 'Gewicht', doel: AMBITIE.gewicht, beter: 'lager', bocht: 1.2,
@@ -4990,27 +4989,30 @@ const VOORNEMEN_LIJST = [
     reeks: () => vnSets('a', 'Plank', 0) },
 ];
 
-/* Het weekgemiddelde van je gewicht, teruggeteld vanaf vandaag in stappen
-   van zeven dagen, zoals de grote gewichtslijn. Plus het gemiddelde van de
-   week tot 1 december als beginpunt. */
+/* Elke lijn begint waar jij begon: je eerste keer wegen, je eerste rondje,
+   je eerste afgevinkte set. Zo zie je in één grafiek waar je vandaan komt,
+   waar je nu staat en waar je heen wil (Gerts wens, 2 december 2026). De
+   stippellijn begint op datzelfde punt. Alleen als er nog niets is, begint
+   hij op 1 december bij de vaste startwaarde.
+
+   Gegevens van vóór oktober 2026 doen niet mee: toen was er nog geen schema,
+   en een as die een halfjaar terugloopt maakt de rest piepklein. */
 function vnGewicht() {
-  const nu = vandaag(), uit = [];
-  for (let d = nu; d > VOORNEMENS.van; d = plusDagen(d, -7)) {
+  const reeks = reeksVan('gewicht').filter(p => p[0] >= VOORNEMENS.vroegst);
+  if (!reeks.length) return [];
+  const eerste = reeks[0][0], uit = [];
+  /* Daarna een weekgemiddelde per zeven dagen, teruggeteld vanaf vandaag,
+     zoals de grote gewichtslijn; één ochtend op de weegschaal zegt weinig. */
+  for (let d = vandaag(); d > plusDagen(eerste, 3); d = plusDagen(d, -7)) {
     const g = tbGewicht(d);
     if (g != null) uit.unshift([d, g]);
   }
-  const begin = tbGewicht(VOORNEMENS.van);
-  if (begin != null) uit.unshift([VOORNEMENS.van, begin]);
+  uit.unshift(reeks[0]);
   return uit;
 }
 
-/* Een meting (de buik) vanaf 1 december, en de laatste van daarvoor als
-   beginpunt. */
 function vnMeting(veld) {
-  const alles = reeksVan(veld);
-  const na = alles.filter(p => p[0] >= VOORNEMENS.van);
-  const voor = alles.filter(p => p[0] < VOORNEMENS.van).pop();
-  return voor ? [[VOORNEMENS.van, voor[1]]].concat(na) : na;
+  return reeksVan(veld).filter(p => p[0] >= VOORNEMENS.vroegst);
 }
 
 /* Per trainingsdag het zwaarste gewicht waarmee je een afgevinkte set van
@@ -5018,7 +5020,7 @@ function vnMeting(veld) {
 function vnSets(id, naam, minN) {
   const uit = [];
   for (const d of Object.keys(st.dagen).sort()) {
-    if (d < VOORNEMENS.van) continue;
+    if (d < VOORNEMENS.vroegst || d > vandaag()) continue;
     let best = null;
     for (const s of setsVan(d, id, naam)) {
       if (!s || !s.op) continue;
@@ -5030,70 +5032,83 @@ function vnSets(id, naam, minN) {
   return uit;
 }
 
-/* Je rondjes, omgerekend naar de tijd voor precies 5 km, met het laatste
-   rondje van vóór 1 december als beginpunt. */
+/* Je rondjes, omgerekend naar de tijd voor precies 5 km. */
 function vnRondjes() {
-  const alles = rondjes().slice().reverse()
+  return rondjes().slice().reverse().filter(d => d >= VOORNEMENS.vroegst)
     .map(d => [d, tempoVan(st.dagen[d].loop) * LOOPDOEL.afstand]);
-  const na = alles.filter(p => p[0] >= VOORNEMENS.van);
-  const voor = alles.filter(p => p[0] < VOORNEMENS.van).pop();
-  return voor ? [[VOORNEMENS.van, voor[1]]].concat(na) : na;
 }
 
-/* De langste loop tot dan toe, vanaf 1 december: een punt bij elke keer dat
-   je verder kwam dan ooit. Niet elke loop, want dan springt de lijn tussen je
-   rondje van 5 km en de lange dag op en neer, en stond je na elk rondje
-   "achter op schema". */
+/* De langste loop tot dan toe: een punt bij elke keer dat je verder kwam dan
+   ooit. Niet elke loop, want dan springt de lijn tussen je rondje van 5 km en
+   de lange dag op en neer, en stond je na elk rondje "achter op schema". */
 function vnLopen() {
   const uit = [];
   let langst = 0;
   for (const d of loopDagen().slice().reverse()) {
+    if (d < VOORNEMENS.vroegst) continue;
     const km = st.dagen[d].loop.km;
-    if (d >= VOORNEMENS.van && km > langst + 0.05) uit.push([d, km]);
+    if (km > langst + 0.05) uit.push([d, km]);
     langst = Math.max(langst, km);
   }
   return uit;
 }
 
 function vnTienGehaald() {
-  return loopDagen().some(d => d >= VOORNEMENS.van && st.dagen[d].loop.km >= 9.9 &&
+  return loopDagen().some(d => d >= VOORNEMENS.vroegst && st.dagen[d].loop.km >= 9.9 &&
     st.dagen[d].loop.min / st.dagen[d].loop.km * 10 <= 65);
 }
 
-/* Waar de stippellijn op een dag staat. */
-function vnSchema(v, start, datum) {
-  const f = Math.max(0, Math.min(1, dagenTussen(VOORNEMENS.van, datum) /
-                                    dagenTussen(VOORNEMENS.van, VOORNEMENS.op)));
-  return start + (v.doel - start) * (1 - Math.exp(-v.bocht * f)) / (1 - Math.exp(-v.bocht));
+/* Waar je begon: het eerste punt uit je gegevens, of de vaste startwaarde op
+   1 december als er nog niets is. */
+function vnBegin(v, reeks) {
+  if (reeks.length) return reeks[0];
+  return v.start != null ? [VOORNEMENS.van, v.start] : null;
 }
 
-function tbVoornemen(v, nu, metAs) {
+/* Waar de stippellijn op een dag staat: van jouw begin naar het doel. */
+function vnSchema(v, begin, datum) {
+  const f = Math.max(0, Math.min(1, dagenTussen(begin[0], datum) /
+                                    Math.max(1, dagenTussen(begin[0], VOORNEMENS.op))));
+  return begin[1] + (v.doel - begin[1]) * (1 - Math.exp(-v.bocht * f)) / (1 - Math.exp(-v.bocht));
+}
+
+/* Eén doel: kop, grafiek, as en een regel tekst.
+
+   De as is voor alle doelen dezelfde (van de vroegste begindag tot 1 juli),
+   zodat het streepje van vandaag overal op dezelfde plek staat en je de
+   grafieken onder elkaar kunt vergelijken.
+
+   Je eigen lijn loopt door tot vandaag, ook als je laatste meting een paar
+   dagen oud is: dan loopt hij vlak verder op wat je toen deed. Zo staat de
+   dikke stip altijd op het streepje van vandaag, recht boven of onder de
+   stippellijn, en zie je in één oogopslag of je voor of achter ligt. */
+function tbVoornemen(v, nu, asBegin) {
   const reeks = v.reeks();
-  const start = v.start != null ? v.start : (reeks.length ? reeks[0][1] : null);
+  const begin = vnBegin(v, reeks);
   const kop = (stand) => el('div', { class: 'vn-kop' }, [
     el('span', { class: 'naam', tekst: v.naam }),
     el('span', { class: 'stand', tekst: stand }),
   ]);
   const doelTekst = v.doelTekst || (v.toon(v.doel) + (v.staart || ''));
-  if (start == null) {
+  if (!begin) {
     return el('div', { class: 'vn-doel' }, [kop('doel ' + doelTekst),
-      el('div', { class: 'vn-status', tekst: 'Nog geen gegevens sinds 1 december.' })]);
+      el('div', { class: 'vn-status', tekst: 'Nog geen gegevens.' })]);
   }
 
-  const totaal = dagenTussen(VOORNEMENS.van, VOORNEMENS.op);
-  const x = d => Math.max(0, Math.min(100, dagenTussen(VOORNEMENS.van, d) / totaal * 100));
+  const totaal = dagenTussen(asBegin, VOORNEMENS.op);
+  const x = d => Math.max(0, Math.min(100, dagenTussen(asBegin, d) / totaal * 100));
   const schema = [];
+  const stukken = dagenTussen(begin[0], VOORNEMENS.op);
   for (let i = 0; i <= 40; i++) {
-    const d = plusDagen(VOORNEMENS.van, Math.round(totaal * i / 40));
-    schema.push([x(d), vnSchema(v, start, d)]);
+    const d = plusDagen(begin[0], Math.round(stukken * i / 40));
+    schema.push([x(d), vnSchema(v, begin, d)]);
   }
-  /* Bij de halteroefeningen en de plank staat de start vast; die zet het
-     begin van je eigen lijn op 1 december, zodat ook één training al een
-     lijn geeft. */
-  const punten = v.start != null ? [[VOORNEMENS.van, v.start]].concat(reeks) : reeks.slice();
+  const punten = reeks.length ? reeks.slice() : [begin];
+  const laatste = punten[punten.length - 1];
+  const lijn = laatste[0] < nu ? punten.concat([[nu, laatste[1]]]) : punten;
+
   let laag = Infinity, hoog = -Infinity;
-  for (const p of schema) { laag = Math.min(laag, p[1]); hoog = Math.max(hoog, p[1]); }
-  for (const p of punten) { laag = Math.min(laag, p[1]); hoog = Math.max(hoog, p[1]); }
+  for (const p of schema.concat(punten)) { laag = Math.min(laag, p[1]); hoog = Math.max(hoog, p[1]); }
   const bereik = Math.max(hoog - laag, v.marge * 2);
   const y = w => 90 - (w - laag) / bereik * 80;
 
@@ -5103,21 +5118,20 @@ function tbVoornemen(v, nu, metAs) {
     svgEl('path', { class: 'tb-lijn verwacht', d: 'M' + schema.map(p => p[0].toFixed(2) + ' ' + y(p[1]).toFixed(2)).join(' L') }),
     tbPunt(100, y(v.doel), 'vn-eind'),
   ];
-  const xy = punten.map(p => [x(p[0]), y(p[1])]);
+  const xy = lijn.map(p => [x(p[0]), y(p[1])]);
   if (xy.length > 1) vlak.push(svgEl('path', { class: 'tb-lijn', d: tbBocht(xy) }));
-  xy.forEach((p, i) => {
-    const laatste = i === xy.length - 1;
-    if (laatste) vlak.push(tbPunt(p[0], p[1], 'rand nu'));
-    vlak.push(tbPunt(p[0], p[1], laatste ? 'nu' : 'klein'));
-  });
+  for (const p of punten.slice(0, laatste[0] < nu ? punten.length : -1)) {
+    vlak.push(tbPunt(x(p[0]), y(p[1]), 'klein'));
+  }
+  vlak.push(tbPunt(x(nu), y(laatste[1]), 'rand nu'));
+  vlak.push(tbPunt(x(nu), y(laatste[1]), 'nu'));
 
-  const nuWaarde = punten[punten.length - 1];
-  const verschil = (v.beter === 'hoger' ? 1 : -1) * (nuWaarde[1] - vnSchema(v, start, nuWaarde[0]));
+  const verschil = (v.beter === 'hoger' ? 1 : -1) * (laatste[1] - vnSchema(v, begin, nu));
   const behaald = v.gehaald ? v.gehaald()
-    : (v.beter === 'hoger' ? nuWaarde[1] >= v.doel : nuWaarde[1] <= v.doel);
+    : (v.beter === 'hoger' ? laatste[1] >= v.doel : laatste[1] <= v.doel);
   let status, klasse = '';
   if (behaald) { status = 'Gehaald.'; klasse = 'voor'; }
-  else if (!reeks.length) status = 'Nog niets bijgehouden sinds 1 december.';
+  else if (!reeks.length) status = 'Nog niets bijgehouden.';
   else if (Math.abs(verschil) < v.marge) status = 'Op schema.';
   else {
     const hoeveel = v.id === 'vijf' ? Math.round(Math.abs(verschil) * 60) + ' sec'
@@ -5126,29 +5140,34 @@ function tbVoornemen(v, nu, metAs) {
     status = hoeveel + (verschil > 0 ? ' voor op schema.' : ' achter op schema.');
     klasse = verschil > 0 ? 'voor' : '';
   }
+  const begonnen = reeks.length ? 'Begonnen op ' + korteDatum(begin[0]) + ' met ' + v.toon(begin[1]) + '. ' : '';
 
+  /* De begindatum links onder de as alleen als hij niet over "vandaag" heen
+     valt; hij staat ook in de tekst eronder. */
+  const xn = x(nu);
   const maat = el('span', { class: 'maat', style: 'top:calc(' + y(v.doel).toFixed(1) + '% - 6px)',
     tekst: v.id === 'vijf' ? looptijdTekst(v.doel) : nl(v.doel) });
   return el('div', { class: 'vn-doel' }, [
-    kop(v.toon(nuWaarde[1]) + '  →  ' + doelTekst),
+    kop(v.toon(laatste[1]) + '  →  ' + doelTekst),
     el('div', { class: 'tb-grafiek' }, [tbVlak(vlak), maat]),
-    metAs ? el('div', { class: 'tb-as' }, [
-      el('span', { tekst: '1 dec' }),
-      el('span', { class: 'midden', style: 'left:' + x(nu).toFixed(1) + '%', tekst: 'vandaag' }),
+    el('div', { class: 'tb-as' }, [
+      el('span', { tekst: xn > 24 ? korteDatum(asBegin) : '' }),
+      el('span', { class: 'midden vn-nu', style: 'left:' + xn.toFixed(1) + '%', tekst: 'vandaag' }),
       el('span', { tekst: VOORNEMENS.opWoord }),
-    ]) : null,
-    el('div', { class: 'vn-status ' + klasse, tekst: status }),
+    ]),
+    el('div', { class: 'vn-status ' + klasse, tekst: begonnen + status }),
   ]);
 }
 
 /* De maandstippen: per maand een staafje, vol als je het maanddoel haalde
-   (vijf per week, omgerekend naar de lengte van de maand). */
+   (vijf per week, omgerekend naar de lengte van de maand). Vanaf november
+   2026, de eerste maand met stippen; Gert wilde die erbij. */
 function tbVoornemenMaanden(nu) {
   const g = GEWOONTES.find(x => x.id === 'training');
   const kolommen = [];
   const volle = [];
-  for (let i = 0; i < 7; i++) {
-    const eerste = new Date(alsDatum(VOORNEMENS.van).getFullYear(), alsDatum(VOORNEMENS.van).getMonth() + i, 1);
+  for (let i = 0; i < 8; i++) {
+    const eerste = new Date(2026, 10 + i, 1);
     const jaar = eerste.getFullYear(), maand = eerste.getMonth();
     const lengte = new Date(jaar, maand + 1, 0).getDate();
     const van = jaar + '-' + String(maand + 1).padStart(2, '0') + '-01';
@@ -5178,10 +5197,17 @@ function tbVoornemenMaanden(nu) {
 
 function tbVoornemens(nu) {
   if (nu > VOORNEMENS.op) return null;
-  const rijen = VOORNEMEN_LIJST.map((v, i) => tbVoornemen(v, nu, i === 0));
+  /* Eén as voor alle grafieken: vanaf de vroegste begindag. */
+  let asBegin = VOORNEMENS.van;
+  for (const v of VOORNEMEN_LIJST) {
+    const b = vnBegin(v, v.reeks());
+    if (b && b[0] < asBegin) asBegin = b[0];
+  }
+  const rijen = VOORNEMEN_LIJST.map(v => tbVoornemen(v, nu, asBegin));
   rijen.push(tbVoornemenMaanden(nu));
   rijen.push(el('p', { class: 'tb-noot', tekst: 'De stippellijn is waar je volgens schema zit: hij vlakt af, ' +
-    'want de eerste maanden gaat het het hardst. De doorgetrokken lijn is waar je echt bent. ' +
+    'want de eerste maanden gaat het het hardst. De doorgetrokken lijn is waar je echt bent, ' +
+    'vanaf je eerste keer tot vandaag. ' +
     'Gewicht is een weekgemiddelde, de 5 km je rondje omgerekend, kracht je zwaarste set van vijf.' }));
   return paneel('Voornemens', VOORNEMENS.opWoord + ' 2027', rijen);
 }
