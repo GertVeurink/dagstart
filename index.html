@@ -1074,8 +1074,20 @@
                         color: var(--ink-2); margin-bottom: 2px; }
   .startalbums .albumrij { padding: 9px 0; }
   .startalbums .albumrij + .albumrij { border-top: 1px solid var(--line); }
-  .startalbums .albumkop { display: block; color: inherit; text-decoration: none; }
-  .startalbums a.albumkop:active { opacity: .7; }
+  .startalbums .albumrij { display: flex; gap: 13px; align-items: flex-start; }
+  .startalbums .hoesvak { flex: 0 0 84px; width: 84px; height: 84px; border-radius: 6px; overflow: hidden;
+                          background: var(--line); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .startalbums .hoesvak:empty { display: none; }
+  .startalbums .hoes { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .startalbums a.hoesvak:active { opacity: .75; }
+  .startalbums .albumtekst { flex: 1; min-width: 0; }
+  .startalbums .albumknoppen { display: flex; align-items: center; gap: 14px; margin-top: 7px; font-size: 13.5px; }
+  .startalbums .spotify { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px;
+                          border-radius: 99px; background: #1db954; color: #fff; font-weight: 600;
+                          text-decoration: none; }
+  .startalbums .spotify:active { opacity: .75; }
+  .startalbums .speel { width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px;
+                        border-color: transparent transparent transparent #fff; }
   .startalbums .artiest { font-size: 13.5px; color: var(--ink-2); }
   .startalbums .album { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.3; }
   .startalbums .waarom { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
@@ -6037,20 +6049,36 @@ function startAlbums() {
   const a = briefing && briefing.albumtips;
   if (!a || !Array.isArray(a.tips) || !a.tips.length) return null;
   const dagen = (alsDatum(vandaag()) - alsDatum(a.datum)) / 864e5;
-  if (!(dagen >= 0 && dagen < 8)) return null;
+  if (!(dagen >= 0 && dagen < 15)) return null;  /* gelijk aan ALBUMTIPS_DAGEN */
   const veilig = (u, begin) => (typeof u === 'string' && u.startsWith(begin)) ? u : null;
   const rijen = a.tips.map(t => {
     const spot = veilig(t.spotify, 'https://open.spotify.com/');
     const rec = veilig(t.recensie, 'https://');
-    const kop = el(spot ? 'a' : 'div', spot ? { class: 'albumkop', href: spot, target: '_blank', rel: 'noopener' }
-                                            : { class: 'albumkop' }, [
+    const hoes = veilig(t.hoes, 'https://cdn-images.dzcdn.net/');
+    /* De hoes (sinds 4 december 2026, Gerts wens) komt van Deezer. Laadt hij
+       niet, dan verdwijnt het vakje en schuift de tekst gewoon op. */
+    const plaat = hoes ? el('img', { class: 'hoes', src: hoes, alt: '', loading: 'lazy', decoding: 'async',
+                                     onerror: e => e.target.remove() }) : null;
+    const kop = el('div', { class: 'albumkop' }, [
       el('div', { class: 'artiest', tekst: t.artiest }),
       el('div', { class: 'album', tekst: t.album }),
     ]);
-    const onder = [document.createTextNode((t.waarom || '') + '  ')];
-    if (rec) onder.push(el('a', { class: 'naar', href: rec, target: '_blank', rel: 'noopener',
-                                  tekst: (t.bron || 'Recensie') + ' ›' }));
-    return el('div', { class: 'albumrij' }, [kop, el('div', { class: 'waarom' }, onder)]);
+    const knoppen = [];
+    if (spot) knoppen.push(el('a', { class: 'spotify', href: spot, target: '_blank', rel: 'noopener' }, [
+      el('span', { class: 'speel', 'aria-hidden': 'true' }), document.createTextNode('Spotify'),
+    ]));
+    if (rec) knoppen.push(el('a', { class: 'naar', href: rec, target: '_blank', rel: 'noopener',
+                                    tekst: (t.bron || 'Recensie') + ' ›' }));
+    const tekst = el('div', { class: 'albumtekst' }, [
+      kop,
+      el('div', { class: 'waarom', tekst: t.waarom || '' }),
+      knoppen.length ? el('div', { class: 'albumknoppen' }, knoppen) : null,
+    ]);
+    /* Een tik op de hoes doet hetzelfde als de Spotify-knop. */
+    const links = plaat && spot ? el('a', { class: 'hoesvak', href: spot, target: '_blank', rel: 'noopener',
+                                            'aria-label': `${t.album} op Spotify` }, [plaat])
+                : plaat ? el('div', { class: 'hoesvak' }, [plaat]) : null;
+    return el('div', { class: 'albumrij' }, [links, tekst]);
   });
   return el('div', { class: 'startalbums' }, [
     el('div', { class: 'kopje', tekst: 'Drie albums voor deze week' }),
