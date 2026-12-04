@@ -521,7 +521,16 @@
   .vn-kop .stand { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums;
                    white-space: pre; overflow: hidden; text-overflow: ellipsis; }
   .vn-doel .tb-grafiek { margin-top: 8px; }
-  .vn-doel .tb-grafiek svg { height: 58px; }
+  .vn-doel .tb-grafiek svg { height: 72px; }
+  /* Het stuk van 1 november tot vandaag licht ingekleurd, en je eigen lijn
+     dikker dan elders: zolang je pas kort bezig bent is dat stuk smal, en
+     zonder dit verdween de lijn achter de stippellijn en de dikke stip
+     (Gert, 4 december: "de ononderbroken lijn is weg"). */
+  .vn-gehad { fill: var(--accent-zacht); }
+  .vn-doel .tb-lijn:not(.verwacht) { stroke-width: 3.5; }
+  .vn-doel .tb-punt.nu { stroke-width: 9; }
+  .vn-doel .tb-punt.nu.rand { stroke-width: 13; }
+  .vn-doel .tb-as .vn-nu { transform: none; }
   .vn-status { font-size: 12.5px; color: var(--ink-3); margin-top: 7px; }
   .vn-status.voor { color: var(--accent-ink); }
   .tb-punt.klein { stroke-width: 5; }
@@ -4963,7 +4972,7 @@ function tbLopen(nu) {
    hieronder gelden alleen zolang er van dat doel nog niets is bijgehouden.
 
    Waarom de getallen deze zijn, staat in CLAUDE.md onder "Voornemens 2027". */
-const VOORNEMENS = { vroegst: '2026-10-01', van: '2026-12-01', op: '2027-07-01', opWoord: '1 juli' };
+const VOORNEMENS = { vroegst: '2026-11-01', van: '2026-12-01', op: '2027-07-01', opWoord: '1 juli' };
 
 const VOORNEMEN_LIJST = [
   { id: 'gewicht', naam: 'Gewicht', doel: AMBITIE.gewicht, beter: 'lager', bocht: 1.2,
@@ -4995,8 +5004,9 @@ const VOORNEMEN_LIJST = [
    stippellijn begint op datzelfde punt. Alleen als er nog niets is, begint
    hij op 1 december bij de vaste startwaarde.
 
-   Gegevens van vóór oktober 2026 doen niet mee: toen was er nog geen schema,
-   en een as die een halfjaar terugloopt maakt de rest piepklein. */
+   Alle grafieken beginnen op 1 november 2026 (Gerts wens, 4 december):
+   gegevens van daarvoor doen niet mee. Een as die verder terugloopt maakt
+   het stuk waar je nu bent nog smaller. */
 function vnGewicht() {
   const reeks = reeksVan('gewicht').filter(p => p[0] >= VOORNEMENS.vroegst);
   if (!reeks.length) return [];
@@ -5114,6 +5124,7 @@ function tbVoornemen(v, nu, asBegin) {
 
   const vlak = [
     svgEl('line', { class: 'tb-raster', x1: 0, y1: 100, x2: 100, y2: 100 }),
+    svgEl('rect', { class: 'vn-gehad', x: 0, y: 0, width: x(nu), height: 100 }),
     svgEl('line', { class: 'tb-raster', x1: x(nu), y1: 0, x2: x(nu), y2: 100 }),
     svgEl('path', { class: 'tb-lijn verwacht', d: 'M' + schema.map(p => p[0].toFixed(2) + ' ' + y(p[1]).toFixed(2)).join(' L') }),
     tbPunt(100, y(v.doel), 'vn-eind'),
@@ -5142,8 +5153,8 @@ function tbVoornemen(v, nu, asBegin) {
   }
   const begonnen = reeks.length ? 'Begonnen op ' + korteDatum(begin[0]) + ' met ' + v.toon(begin[1]) + '. ' : '';
 
-  /* De begindatum links onder de as alleen als hij niet over "vandaag" heen
-     valt; hij staat ook in de tekst eronder. */
+  /* "1 nov" staat altijd links. "vandaag" begint bij het streepje in plaats
+     van eromheen te staan, anders botst het de eerste weken met "1 nov". */
   const xn = x(nu);
   const maat = el('span', { class: 'maat', style: 'top:calc(' + y(v.doel).toFixed(1) + '% - 6px)',
     tekst: v.id === 'vijf' ? looptijdTekst(v.doel) : nl(v.doel) });
@@ -5151,8 +5162,8 @@ function tbVoornemen(v, nu, asBegin) {
     kop(v.toon(laatste[1]) + '  →  ' + doelTekst),
     el('div', { class: 'tb-grafiek' }, [tbVlak(vlak), maat]),
     el('div', { class: 'tb-as' }, [
-      el('span', { tekst: xn > 24 ? korteDatum(asBegin) : '' }),
-      el('span', { class: 'midden vn-nu', style: 'left:' + xn.toFixed(1) + '%', tekst: 'vandaag' }),
+      el('span', { tekst: korteDatum(asBegin) }),
+      el('span', { class: 'midden vn-nu', style: 'left:calc(' + xn.toFixed(1) + '% + 4px)', tekst: 'vandaag' }),
       el('span', { tekst: VOORNEMENS.opWoord }),
     ]),
     el('div', { class: 'vn-status ' + klasse, tekst: begonnen + status }),
@@ -5197,12 +5208,8 @@ function tbVoornemenMaanden(nu) {
 
 function tbVoornemens(nu) {
   if (nu > VOORNEMENS.op) return null;
-  /* Eén as voor alle grafieken: vanaf de vroegste begindag. */
-  let asBegin = VOORNEMENS.van;
-  for (const v of VOORNEMEN_LIJST) {
-    const b = vnBegin(v, v.reeks());
-    if (b && b[0] < asBegin) asBegin = b[0];
-  }
+  /* Eén as voor alle grafieken, vast vanaf 1 november. */
+  const asBegin = VOORNEMENS.vroegst;
   const rijen = VOORNEMEN_LIJST.map(v => tbVoornemen(v, nu, asBegin));
   rijen.push(tbVoornemenMaanden(nu));
   rijen.push(el('p', { class: 'tb-noot', tekst: 'De stippellijn is waar je volgens schema zit: hij vlakt af, ' +
