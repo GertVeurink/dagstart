@@ -1067,6 +1067,20 @@
   .startkunst .waar { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
   .startkunst .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
+  /* Drie albums voor deze week: dezelfde dunne lijn en letters als het
+     citaat en het kunstwerk, zodat het bij die rij hoort en niet bij de tegels. */
+  .startalbums { border-top: 1px solid var(--line); padding: 14px 4px 4px; }
+  .startalbums .kopje { font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+                        color: var(--ink-2); margin-bottom: 2px; }
+  .startalbums .albumrij { padding: 9px 0; }
+  .startalbums .albumrij + .albumrij { border-top: 1px solid var(--line); }
+  .startalbums .albumkop { display: block; color: inherit; text-decoration: none; }
+  .startalbums a.albumkop:active { opacity: .7; }
+  .startalbums .artiest { font-size: 13.5px; color: var(--ink-2); }
+  .startalbums .album { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.3; }
+  .startalbums .waarom { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+  .startalbums .naar { color: var(--accent); font-weight: 600; white-space: nowrap; text-decoration: none; }
+
   /* De vraag voor het Beslisboek, op maandag (sinds 22 november 2026). Een
      kaart zoals de ingangen, met een rustige grijze rand: het is een vraag, geen
      taak met een termijn. */
@@ -5891,6 +5905,9 @@ function tekenStart() {
   const kunst = startKunst();
   if (kunst) scherm.append(kunst);
 
+  const albums = startAlbums();
+  if (albums) scherm.append(albums);
+
   const voet = document.createElement('div');
   voet.className = 'startvoet';
   const nieuweM = nieuweMeldingen();
@@ -6007,6 +6024,38 @@ function startKunst() {
     ]),
   ]);
   return kaart;
+}
+
+/* Drie albums voor deze week (sinds 4 december 2026). De Mac kiest ze op
+   vrijdag uit de albumrecensies van een handvol muziekbladen, bij Gerts eigen
+   smaak (zie `albumtips.py`), en ze blijven staan tot de volgende vrijdag.
+   Onderaan en klein, zoals het citaat en het kunstwerk: de briefing blijft
+   waar je de app voor opent. Een tik op een album opent Spotify; de recensie
+   staat er als kleine link naast. Alleen links naar Spotify en naar een
+   https-adres; ophalen.py zeeft dat ook al. */
+function startAlbums() {
+  const a = briefing && briefing.albumtips;
+  if (!a || !Array.isArray(a.tips) || !a.tips.length) return null;
+  const dagen = (alsDatum(vandaag()) - alsDatum(a.datum)) / 864e5;
+  if (!(dagen >= 0 && dagen < 8)) return null;
+  const veilig = (u, begin) => (typeof u === 'string' && u.startsWith(begin)) ? u : null;
+  const rijen = a.tips.map(t => {
+    const spot = veilig(t.spotify, 'https://open.spotify.com/');
+    const rec = veilig(t.recensie, 'https://');
+    const kop = el(spot ? 'a' : 'div', spot ? { class: 'albumkop', href: spot, target: '_blank', rel: 'noopener' }
+                                            : { class: 'albumkop' }, [
+      el('div', { class: 'artiest', tekst: t.artiest }),
+      el('div', { class: 'album', tekst: t.album }),
+    ]);
+    const onder = [document.createTextNode((t.waarom || '') + '  ')];
+    if (rec) onder.push(el('a', { class: 'naar', href: rec, target: '_blank', rel: 'noopener',
+                                  tekst: (t.bron || 'Recensie') + ' ›' }));
+    return el('div', { class: 'albumrij' }, [kop, el('div', { class: 'waarom' }, onder)]);
+  });
+  return el('div', { class: 'startalbums' }, [
+    el('div', { class: 'kopje', tekst: 'Drie albums voor deze week' }),
+    ...rijen,
+  ]);
 }
 
 /* Een pictogram per tegel (22 november 2026), in dezelfde lijnstijl als de
