@@ -1118,6 +1118,21 @@
   .startalbums .album { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.3; }
   .startalbums .waarom { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
   .startalbums .naar { color: var(--accent); font-weight: 600; white-space: nowrap; text-decoration: none; }
+  /* Luisteren (5 december 2026): kleine tussenkopjes, een kruisje om weg te
+     klikken wat je geluisterd hebt, en een regel om dat terug te zetten. */
+  .startalbums .albumrij { position: relative; }
+  .startalbums .albumtekst.metweg { padding-right: 30px; }
+  .startalbums .luisterkop { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase;
+                             color: var(--ink-3); margin: 10px 0 0; }
+  .startalbums .luisterkop + .albumrij { border-top: 0; }
+  .startalbums .albumrij + .luisterkop { border-top: 1px solid var(--line); padding-top: 12px; }
+  .startalbums .weg { position: absolute; top: 4px; right: -6px; width: 36px; height: 36px; border: 0;
+                      background: none; color: var(--ink-3); font-size: 24px; line-height: 1; cursor: pointer;
+                      border-radius: 99px; }
+  .startalbums .weg:active { background: var(--line); }
+  .startalbums .luistervoet { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); }
+  .startalbums .terugzet { border: 0; background: none; padding: 0; font: inherit; color: var(--accent);
+                           cursor: pointer; }
 
   /* De vraag voor het Beslisboek, op maandag (sinds 22 november 2026). Een
      kaart zoals de ingangen, met een rustige grijze rand: het is een vraag, geen
@@ -6073,8 +6088,8 @@ function tekenStart() {
   const kunst = startKunst();
   if (kunst) scherm.append(kunst);
 
-  const albums = startAlbums();
-  if (albums) scherm.append(albums);
+  const luisteren = startLuisteren();
+  if (luisteren) scherm.append(luisteren);
 
   const voet = document.createElement('div');
   voet.className = 'startvoet';
@@ -6194,52 +6209,146 @@ function startKunst() {
   return kaart;
 }
 
-/* Drie albums voor deze week (sinds 4 december 2026). De Mac kiest ze op
-   vrijdag uit de albumrecensies van een handvol muziekbladen, bij Gerts eigen
-   smaak (zie `albumtips.py`), en ze blijven staan tot de volgende vrijdag.
-   Onderaan en klein, zoals het citaat en het kunstwerk: de briefing blijft
-   waar je de app voor opent. Een tik op een album opent Spotify; de recensie
-   staat er als kleine link naast. Alleen links naar Spotify en naar een
-   https-adres; ophalen.py zeeft dat ook al. */
-function startAlbums() {
-  const a = briefing && briefing.albumtips;
-  if (!a || !Array.isArray(a.tips) || !a.tips.length) return null;
-  const dagen = (alsDatum(vandaag()) - alsDatum(a.datum)) / 864e5;
-  if (!(dagen >= 0 && dagen < 15)) return null;  /* gelijk aan ALBUMTIPS_DAGEN */
-  const veilig = (u, begin) => (typeof u === 'string' && u.startsWith(begin)) ? u : null;
-  const rijen = a.tips.map(t => {
-    const spot = veilig(t.spotify, 'https://open.spotify.com/');
-    const rec = veilig(t.recensie, 'https://');
-    const hoes = veilig(t.hoes, 'https://cdn-images.dzcdn.net/');
-    /* De hoes (sinds 4 december 2026, Gerts wens) komt van Deezer. Laadt hij
-       niet, dan verdwijnt het vakje en schuift de tekst gewoon op. */
+/* Luisteren: de nieuwste AI Report, de drie albums van de week en je
+   jaarlijst, onderaan het startscherm (albums sinds 4 december 2026, de rest
+   sinds 5 december). Onderaan en klein, zoals het citaat en het kunstwerk: de
+   briefing blijft waar je de app voor opent.
+
+   De albums kiest de Mac op vrijdag uit de albumrecensies van een handvol
+   muziekbladen, bij Gerts eigen smaak (zie `albumtips.py`), en ze blijven
+   staan tot de volgende vrijdag. De aflevering en de lijst haalt
+   `luisteren.py` elke ronde bij Spotify. Alleen links naar Spotify en naar
+   een https-adres, plaatjes van Deezer of Spotify; ophalen.py zeeft dat ook
+   al.
+
+   Een album of de aflevering klik je weg met het kruisje als je hem
+   geluisterd hebt (Gerts wens). Dat onthoudt `dagstart.geluisterd`, los van
+   `oprij.v1`: net als `dagstart.gezien` een gemak van dít toestel en niets
+   voor de reservekopie. Een nieuwe aflevering heeft een eigen id en staat er
+   dus vanzelf weer. De jaarlijst heeft geen kruisje: die is er altijd. */
+const GELUISTERD = 'dagstart.geluisterd';
+function geluisterd() {
+  try { const g = JSON.parse(localStorage.getItem(GELUISTERD) || '{}'); return g && typeof g === 'object' ? g : {}; }
+  catch (e) { return {}; }
+}
+function zetGeluisterd(sleutels, aan) {
+  const g = geluisterd();
+  /* Opruimen na negentig dagen: dan is zo'n album of aflevering toch al weg. */
+  const grens = plusDagen(vandaag(), -90);
+  for (const k of Object.keys(g)) if (!(g[k] >= grens)) delete g[k];
+  for (const k of sleutels) { if (aan) g[k] = vandaag(); else delete g[k]; }
+  try { localStorage.setItem(GELUISTERD, JSON.stringify(g)); } catch (e) {}
+}
+const albumSleutel = t => 'album:' + (t.artiest + '|' + t.album).toLowerCase();
+
+function startLuisteren() {
+  const veilig = (u, ...begin) => (typeof u === 'string' && begin.some(b => u.startsWith(b))) ? u : null;
+  const SPOTIFY = 'https://open.spotify.com/';
+  const BEELD = ['https://cdn-images.dzcdn.net/', 'https://i.scdn.co/', 'https://mosaic.scdn.co/'];
+  const weg = geluisterd();
+  let verborgen = [];
+
+  /* Eén rij: hoes links (een tik erop doet hetzelfde als de Spotify-knop),
+     tekst rechts, en eventueel een kruisje rechtsboven. Laadt de hoes niet,
+     dan verdwijnt het vakje en schuift de tekst gewoon op. */
+  function rij({ hoes, spot, regels, knoppen, sleutel, naam }) {
     const plaat = hoes ? el('img', { class: 'hoes', src: hoes, alt: '', loading: 'lazy', decoding: 'async',
                                      onerror: e => e.target.remove() }) : null;
-    const kop = el('div', { class: 'albumkop' }, [
-      el('div', { class: 'artiest', tekst: t.artiest }),
-      el('div', { class: 'album', tekst: t.album }),
-    ]);
-    const knoppen = [];
-    if (spot) knoppen.push(el('a', { class: 'spotify', href: spot, target: '_blank', rel: 'noopener' }, [
+    const links = plaat && spot ? el('a', { class: 'hoesvak', href: spot, target: '_blank', rel: 'noopener',
+                                            'aria-label': `${naam} op Spotify` }, [plaat])
+                : plaat ? el('div', { class: 'hoesvak' }, [plaat]) : null;
+    const alle = [];
+    if (spot) alle.push(el('a', { class: 'spotify', href: spot, target: '_blank', rel: 'noopener' }, [
       el('span', { class: 'speel', 'aria-hidden': 'true' }), document.createTextNode('Spotify'),
     ]));
-    if (rec) knoppen.push(el('a', { class: 'naar', href: rec, target: '_blank', rel: 'noopener',
-                                    tekst: (t.bron || 'Recensie') + ' ›' }));
-    const tekst = el('div', { class: 'albumtekst' }, [
-      kop,
-      el('div', { class: 'waarom', tekst: t.waarom || '' }),
-      knoppen.length ? el('div', { class: 'albumknoppen' }, knoppen) : null,
+    alle.push(...(knoppen || []));
+    const tekst = el('div', { class: 'albumtekst' + (sleutel ? ' metweg' : '') }, [
+      ...regels,
+      alle.length ? el('div', { class: 'albumknoppen' }, alle) : null,
     ]);
-    /* Een tik op de hoes doet hetzelfde als de Spotify-knop. */
-    const links = plaat && spot ? el('a', { class: 'hoesvak', href: spot, target: '_blank', rel: 'noopener',
-                                            'aria-label': `${t.album} op Spotify` }, [plaat])
-                : plaat ? el('div', { class: 'hoesvak' }, [plaat]) : null;
-    return el('div', { class: 'albumrij' }, [links, tekst]);
-  });
-  return el('div', { class: 'startalbums' }, [
-    el('div', { class: 'kopje', tekst: 'Drie albums voor deze week' }),
-    ...rijen,
+    const kruis = sleutel ? el('button', { class: 'weg', type: 'button', 'aria-label': `${naam}: geluisterd, wegklikken`,
+                                           title: 'Geluisterd', tekst: '×',
+                                           onclick: () => { zetGeluisterd([sleutel], true); hertekenLuisteren(); } }) : null;
+    return el('div', { class: 'albumrij' }, [links, tekst, kruis]);
+  }
+  const subkop = t => el('div', { class: 'luisterkop', tekst: t });
+
+  const delen = [];
+
+  /* De nieuwste aflevering van AI Report. */
+  const p = briefing && briefing.podcast;
+  const pSpot = p && veilig(p.link, SPOTIFY);
+  if (p && pSpot && p.titel) {
+    const sleutel = 'podcast:' + (p.id || p.link);
+    if (weg[sleutel]) verborgen.push(sleutel);
+    else {
+      const over = [p.show || 'Podcast', /^\d{4}-\d\d-\d\d$/.test(p.datum || '') ? korteDatum(p.datum) : '',
+                    p.minuten ? p.minuten + ' min' : ''].filter(Boolean).join(' · ');
+      delen.push(subkop('Nieuwste aflevering'), rij({
+        hoes: veilig(p.hoes, ...BEELD), spot: pSpot, sleutel, naam: p.titel,
+        regels: [el('div', { class: 'artiest', tekst: over }), el('div', { class: 'album', tekst: p.titel })],
+      }));
+    }
+  }
+
+  /* De drie albums van deze week, tot vijftien dagen oud (gelijk aan
+     ALBUMTIPS_DAGEN): vrijdag tot vrijdag, plus een week speling. */
+  const a = briefing && briefing.albumtips;
+  const dagen = a && a.datum ? (alsDatum(vandaag()) - alsDatum(a.datum)) / 864e5 : NaN;
+  if (a && Array.isArray(a.tips) && dagen >= 0 && dagen < 15) {
+    const rijen = [];
+    for (const t of a.tips) {
+      const sleutel = albumSleutel(t);
+      if (weg[sleutel]) { verborgen.push(sleutel); continue; }
+      const rec = veilig(t.recensie, 'https://');
+      rijen.push(rij({
+        hoes: veilig(t.hoes, ...BEELD), spot: veilig(t.spotify, SPOTIFY), sleutel, naam: t.album,
+        regels: [el('div', { class: 'artiest', tekst: t.artiest }), el('div', { class: 'album', tekst: t.album }),
+                 el('div', { class: 'waarom', tekst: t.waarom || '' })],
+        knoppen: rec ? [el('a', { class: 'naar', href: rec, target: '_blank', rel: 'noopener',
+                                  tekst: (t.bron || 'Recensie') + ' ›' })] : [],
+      }));
+    }
+    if (rijen.length) delen.push(subkop(rijen.length === a.tips.length ? 'Albums voor deze week' : 'Nog te luisteren'), ...rijen);
+  }
+
+  /* Je jaarlijst, met de drie nummers die er het laatst bij kwamen. */
+  const j = briefing && briefing.jaarlijst;
+  const jSpot = j && veilig(j.link, SPOTIFY);
+  if (j && jSpot) {
+    const laatst = (Array.isArray(j.laatst) ? j.laatst : []).filter(n => n && n.titel).slice(0, 3);
+    delen.push(subkop('Je jaarlijst'), rij({
+      hoes: veilig(j.hoes, ...BEELD), spot: jSpot, naam: 'Lijst ' + j.naam,
+      regels: [
+        el('div', { class: 'artiest', tekst: j.aantal ? j.aantal + ' nummers' : 'Spotify' }),
+        el('div', { class: 'album', tekst: j.naam }),
+        laatst.length ? el('div', { class: 'waarom', tekst: 'Laatst erbij: ' +
+          laatst.map(n => (n.artiest ? n.artiest + ', ' : '') + n.titel).join(' · ') }) : null,
+      ],
+    }));
+  }
+
+  /* Wie per ongeluk op een kruisje tikt, kan het terugzetten. */
+  if (verborgen.length) {
+    const stuks = verborgen.length === 1 ? 'Eén weggeklikt' : verborgen.length + ' weggeklikt';
+    delen.push(el('div', { class: 'luistervoet' }, [
+      document.createTextNode(stuks + '  '),
+      el('button', { type: 'button', class: 'terugzet', tekst: 'terugzetten',
+                     onclick: () => { zetGeluisterd(verborgen, false); hertekenLuisteren(); } }),
+    ]));
+  }
+  if (!delen.length) return null;
+  return el('div', { class: 'startalbums', id: 'startluisteren' }, [
+    el('div', { class: 'kopje', tekst: 'Luisteren' }),
+    ...delen,
   ]);
+}
+
+function hertekenLuisteren() {
+  const oud = document.getElementById('startluisteren');
+  if (!oud) return;
+  const nieuw = startLuisteren();
+  if (nieuw) oud.replaceWith(nieuw); else oud.remove();
 }
 
 /* Een pictogram per tegel (22 november 2026), in dezelfde lijnstijl als de
