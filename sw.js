@@ -24,7 +24,7 @@ const DATA_HOST = 'raw.githubusercontent.com';
    seconden: lang genoeg dat een gewone verbinding hem altijd wint, kort genoeg
    dat je er bij een trage niet naar zit te kijken. */
 const NETWERK_GEDULD = 2000;
-const VERSIE = 'oprij-ef1164b6';
+const VERSIE = 'oprij-76e9b390';
 const BESTANDEN = [
   './',
   './index.html',
@@ -166,19 +166,42 @@ self.addEventListener('fetch', (e) => {
 const BREAKING_API = 'https://api.github.com/repos/GertVeurink/dagstart-data/contents/breaking.json?ref=main';
 const BREAKING_RAW = 'https://raw.githubusercontent.com/GertVeurink/dagstart-data/main/breaking.json';
 
+/* Sinds 5 december 2026 is breaking.json versleuteld (zie "De versleutelde
+   briefing" in index.html en bron/kluis.py). De servicewerker kan niet bij
+   localStorage; de app zet de code daarom ook in deze cache. */
+async function ontsleutelBytes(bytes) {
+  const b = new Uint8Array(bytes);
+  if (!(b.length > 16 && b[0] === 68 && b[1] === 83 && b[2] === 86 && b[3] === 49)) return b;
+  const c = await caches.open('dagstart-kluis');
+  const r = await c.match('./kluis-code');
+  if (!r) throw new Error('geen code');
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const schoon = (await r.text()).toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0, waarde = 0;
+  const sl = [];
+  for (const ch of schoon) {
+    waarde = (waarde << 5) | abc.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { sl.push((waarde >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  const k = await crypto.subtle.importKey('raw', new Uint8Array(sl), 'AES-GCM', false, ['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(4, 16) }, k, b.slice(16)));
+}
+
 async function haalBreaking() {
+  let bytes;
   try {
     const a = await fetch(BREAKING_API, { cache: 'no-store' });
     if (!a.ok) throw new Error(a.status);
     const omhulsel = await a.json();
-    const bytes = Uint8Array.from(atob(omhulsel.content.replace(/\s/g, '')),
-                                  (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+    bytes = Uint8Array.from(atob(omhulsel.content.replace(/\s/g, '')),
+                            (c) => c.charCodeAt(0));
   } catch (err) {
     /* Raakt de limiet van zestig per uur vol, dan maar de oude route. */
     const a = await fetch(BREAKING_RAW, { cache: 'no-store' });
-    return a.json();
+    bytes = new Uint8Array(await a.arrayBuffer());
   }
+  return JSON.parse(new TextDecoder('utf-8').decode(await ontsleutelBytes(bytes)));
 }
 
 self.addEventListener('push', (e) => {
