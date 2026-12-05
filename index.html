@@ -925,6 +925,9 @@
 
   /* De keuze bij Instellingen. */
   .keuzerij { display: flex; gap: 8px; }
+  /* 16px is geen smaak: bij kleiner zoomt Safari in zodra je het veld aanraakt. */
+  .codeveld { flex: 3; min-width: 0; font-size: 16px; padding: 10px; border-radius: 12px;
+              border: 1px solid var(--line-2); background: var(--paper, transparent); color: inherit; }
   .keuzerij button { flex: 1; font: inherit; padding: 10px; border-radius: 12px; cursor: pointer;
     border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); }
   .keuzerij button[aria-pressed="true"] { background: var(--accent); color: var(--op-accent, #fff);
@@ -5370,6 +5373,28 @@ function tekenInstellingen() {
       'Klassiek: de lucht met de briefing als kaart eronder, zoals tot eind november 2026.' }),
   ]));
 
+  /* --- code voor de briefing (5 december 2026) ---
+     Zie "De versleutelde briefing" hierboven. Een wachtwoordveld, zodat de
+     code niet over je schouder te lezen is; 16px, anders zoomt Safari in. */
+  const codeVeld = el('input', { type: 'password', autocomplete: 'off', spellcheck: 'false',
+    placeholder: 'XXXX XXXX XXXX XXXX XXXX XXXX XX', class: 'codeveld' });
+  let heeftCode = false;
+  try { heeftCode = !!localStorage.getItem(CODE_SLEUTEL); } catch (e) {}
+  const codeKnop = el('button', { type: 'button', tekst: 'Bewaren', onclick: async () => {
+    if (!(await bewaarCode(codeVeld.value))) { zeg('Deze code klopt niet: 26 letters en cijfers'); return; }
+    codeVeld.value = '';
+    zeg('Code bewaard');
+    tekenInstellingen();
+    haalBriefing();
+    haalMeldingen();
+  } });
+  doel.appendChild(paneel('Code voor de briefing', '', [
+    el('div', { class: 'keuzerij' }, [codeVeld, codeKnop]),
+    el('p', { class: 'uitleg', tekst: (heeftCode ? 'Er staat een code op dit toestel. ' : 'Nog geen code op dit toestel. ') +
+      'De briefing staat versleuteld bij GitHub; met deze code kan alleen jouw toestel hem lezen. ' +
+      'De code staat op de Mac: python3 bron/kluis.py --kopieer zet hem op het klembord.' }),
+  ]));
+
   /* --- doelen --- */
   const rijen = [];
   for (const g of GEWOONTES) {
@@ -5578,6 +5603,112 @@ let aanmelding = null;
 /* Paden in briefing.json zijn relatief ('audio/20261004.mp3'), zodat het
    bestand zelf niet weet waar hij gepubliceerd staat. Hier komt het adres
    ervoor. Een pad dat al met http begint laten we staan. */
+/* ===================================================================
+   De versleutelde briefing (5 december 2026)
+   ===================================================================
+   De opslag waar de briefing staat is openbaar (dat moet: zie
+   bron/uploaden.py), dus sinds 5 december 2026 zet de Mac er alles versleuteld
+   in: de briefing, het archief, de meldingen en de opnames. Zie bron/kluis.py.
+
+   Hier gebeurt het omgekeerde. De code staat op dit toestel, ingevoerd onder
+   het tandwiel. Een bestand dat begint met de letters DSV1 is versleuteld en
+   wordt met die code ontsleuteld; een bestand zonder die letters is nog van
+   vóór de overstap en wordt gelezen zoals altijd. Zo kon de app al naar de
+   telefoon voordat de Mac begon met versleutelen.
+
+   De code staat ook in de cache van de servicewerker (KLUIS_CACHE), want die
+   kan niet bij localStorage en heeft hem nodig als een pushbericht zonder
+   tekst binnenkomt.
+
+   Let op: de app op het beginscherm en Safari hebben elk hun eigen opslag.
+   Wie in Safari de code invoert, heeft hem in de app nog niet. */
+const CODE_SLEUTEL = 'dagstart.code';
+const KLUIS_CACHE = 'dagstart-kluis';
+const KLUIS_ADRES = './kluis-code';
+/* 'ok', 'geen-code' of 'verkeerde-code': wat er bij het laatste versleutelde
+   bestand gebeurde. Het briefingscherm zegt het erbij als het misging. */
+let kluisStatus = 'ok';
+let kluisSleutelBelofte = null;
+
+function codeNaarBytes(code) {
+  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const schoon = String(code || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0, waarde = 0;
+  const uit = [];
+  for (const c of schoon) {
+    waarde = (waarde << 5) | abc.indexOf(c);
+    bits += 5;
+    if (bits >= 8) { uit.push((waarde >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(uit);
+}
+
+function kluisSleutel() {
+  if (!kluisSleutelBelofte) {
+    let code = null;
+    try { code = localStorage.getItem(CODE_SLEUTEL); } catch (e) {}
+    const bytes = codeNaarBytes(code);
+    kluisSleutelBelofte = bytes.length === 16
+      ? crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt'])
+      : Promise.resolve(null);
+  }
+  return kluisSleutelBelofte;
+}
+
+async function bewaarCode(code) {
+  const bytes = codeNaarBytes(code);
+  if (bytes.length !== 16) return false;
+  try { localStorage.setItem(CODE_SLEUTEL, code.trim()); } catch (e) {}
+  try {
+    const c = await caches.open(KLUIS_CACHE);
+    await c.put(KLUIS_ADRES, new Response(code.trim()));
+  } catch (e) {}
+  kluisSleutelBelofte = null;
+  kluisStatus = 'ok';
+  return true;
+}
+
+function isVersleuteld(b) {
+  return b.length > 16 && b[0] === 68 && b[1] === 83 && b[2] === 86 && b[3] === 49;
+}
+
+/* Bytes erin, bytes eruit. Niet versleuteld: ongewijzigd terug. */
+async function ontsleutel(buffer) {
+  const b = new Uint8Array(buffer);
+  if (!isVersleuteld(b)) return buffer;
+  const k = await kluisSleutel();
+  if (!k) { kluisStatus = 'geen-code'; throw new Error('geen code'); }
+  try {
+    const uit = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(4, 16) }, k, b.slice(16));
+    kluisStatus = 'ok';
+    return uit;
+  } catch (e) {
+    kluisStatus = 'verkeerde-code';
+    throw e;
+  }
+}
+
+/* In plaats van `r.json()` bij alles wat van de gegevensopslag komt. */
+async function leesJson(r) {
+  const buf = await ontsleutel(await r.arrayBuffer());
+  return JSON.parse(new TextDecoder('utf-8').decode(buf));
+}
+
+/* De opname: ophalen, ontsleutelen en als los bestandje aan de speler geven.
+   Een versleutelde mp3 kan de browser niet zelf afspelen. */
+async function zetGeluidBron(geluid, adres) {
+  try {
+    const r = await fetch(adres);
+    if (!r.ok) throw new Error(r.status);
+    const buf = await r.arrayBuffer();
+    if (!isVersleuteld(new Uint8Array(buf))) { geluid.src = adres; return; }
+    const uit = await ontsleutel(buf);
+    geluid.src = URL.createObjectURL(new Blob([uit], { type: 'audio/mpeg' }));
+  } catch (e) {
+    geluid.src = adres;
+  }
+}
+
 function dataAdres(pad) {
   return /^https?:/.test(pad) ? pad : DATA_BASIS + pad;
 }
@@ -5604,7 +5735,7 @@ async function haalBriefing() {
        teruggeven — en dan zie je 's ochtends het nieuws van eergisteren. */
     const r = await fetch(dataAdres('briefing.json') + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
-    const verse = await r.json();
+    const verse = await leesJson(r);
     if (verse && Array.isArray(verse.blokken)) {
       briefing = verse;
       try { localStorage.setItem(BRIEF_SLEUTEL, JSON.stringify(verse)); } catch (e) {}
@@ -5620,7 +5751,9 @@ async function haalBriefing() {
     }
   } catch (e) {
     /* Geen bereik of nog niet gepubliceerd. Dan blijft staan wat er stond;
-       daar hoeft geen foutmelding bij. */
+       daar hoeft geen foutmelding bij. Behalve als het aan de code lag: dan
+       opnieuw tekenen, zodat de regel daarover verschijnt. */
+    if (kluisStatus !== 'ok') tekenAlles();
   }
 }
 
@@ -5711,7 +5844,7 @@ async function haalMeldingen() {
     const r = await fetch(dataAdres('meldingen.json') + '?t=' + Date.now(),
                           { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
-    const verse = await r.json();
+    const verse = await leesJson(r);
     if (verse && Array.isArray(verse.items)) {
       meldingen = verse.items;
       try { localStorage.setItem(MELD_SLEUTEL, JSON.stringify(verse)); } catch (e) {}
@@ -5844,7 +5977,7 @@ async function haalDag(datum) {
   try {
     const r = await fetch(dataAdres('briefing/' + datum + '.json'), { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
-    archief[datum] = await r.json();
+    archief[datum] = await leesJson(r);
   } catch (e) {
     archief[datum] = 'mislukt';
   }
@@ -7228,7 +7361,10 @@ function maakSpeler(bron) {
 
   /* preload="metadata" en niet "none": zo staat de lengte er meteen, zonder dat
      de hele opname van een halve megabyte binnengehaald wordt. */
-  const geluid = el('audio', { preload: 'metadata', src: bron });
+  /* Sinds 5 december 2026 zonder src: zetGeluidBron() haalt de opname op en
+     ontsleutelt hem eerst. Een niet-versleutelde krijgt gewoon het adres. */
+  const geluid = el('audio', { preload: 'metadata' });
+  zetGeluidBron(geluid, bron);
   geluid.style.display = 'none';
   sp.append(geluid);
 
@@ -8027,15 +8163,28 @@ function tekenBriefing() {
     return;
   }
 
+  /* Kon een versleuteld bestand niet gelezen worden, dan zeggen we waarom.
+     Zonder deze regel zou je de briefing van gisteren blijven zien, of niets,
+     en denken dat de Mac stilligt. */
+  const kluisRegel = kluisStatus === 'geen-code'
+    ? 'De briefing is versleuteld. Voer de code in onder het tandwiel.'
+    : kluisStatus === 'verkeerde-code'
+      ? 'De code op dit toestel past niet bij de briefing. Voer hem opnieuw in onder het tandwiel.'
+      : '';
+
   if (!toon) {
     doel.replaceChildren(Object.assign(document.createElement('div'), {
       className: 'leeg',
-      textContent: 'De briefing van vanochtend is nog niet opgehaald.',
+      textContent: kluisRegel || 'De briefing van vanochtend is nog niet opgehaald.',
     }));
     return;
   }
 
   const stuk = document.createDocumentFragment();
+  if (kluisRegel) {
+    stuk.append(Object.assign(document.createElement('div'), {
+      className: 'leeg', textContent: kluisRegel }));
+  }
 
   const kop = document.createElement('div');
   kop.className = 'briefkop';
@@ -8204,7 +8353,8 @@ function tekenBriefing() {
         : b.id === 'keten' ? ketenKort(b.keten)
         /* Bij Internationaal eerst wat er in de volgpunten verschoof; is daar
            niets, dan de eerste twee koppen zoals altijd. */
-        : b.id === 'internationaal' && b.volg && (b.volg.punten || []).some(p => p.nieuw)
+        : (b.id === 'internationaal' || b.id === 'bron') && b.volg &&
+          (b.volg.punten || []).some(p => p.nieuw)
           ? ketenKort(b.volg)
         : b.items.slice(0, 2).map(voorproefVan);
       if (regels.some(Boolean)) {
@@ -8266,14 +8416,16 @@ function tekenBriefing() {
 
       if (b.id === 'sport' && b.sport) inhoud.append(tekenSport(b.sport));
       if (b.id === 'keten' && b.keten) inhoud.append(tekenKeten(b.keten));
-      if (b.id === 'internationaal' && b.volg) {
+      /* Volgpunten bovenaan Internationaal en (sinds dezelfde dag) Tweede
+         Kamer, waarvan het blok-id om historische redenen "bron" is. */
+      if ((b.id === 'internationaal' || b.id === 'bron') && b.volg) {
         inhoud.append(tekenKeten(b.volg, { leeg: 'Geen verschuivingen in de volgpunten.',
-                                           sleutel: 'internationaal|stand', advies: false }));
+                                           sleutel: b.id + '|stand', advies: false }));
         /* Een kop tussen de volgpunten en het gewone nieuws, anders loopt het
            één in het ander over. */
         const kop = document.createElement('div');
         kop.className = 'ketenkop';
-        kop.textContent = 'Verder in het nieuws';
+        kop.textContent = b.id === 'bron' ? 'Verder in de Kamer' : 'Verder in het nieuws';
         inhoud.append(kop);
       }
 
