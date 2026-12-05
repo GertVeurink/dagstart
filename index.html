@@ -330,6 +330,29 @@
   table.stand tr.eigen td { background: var(--accent-zacht); font-weight: 600; }
   .sportvoet { padding: 9px 14px; color: var(--ink-3); font-size: 12.5px;
                line-height: 1.5; }
+  /* Het blok AI-keten (5 december 2026). Eén regel per volgpunt: de naam vet
+     en de stand erachter, zodat negen punten op één scherm passen. Wat sinds
+     gisteren veranderde krijgt een streep in de accentkleur, zodat je het
+     zonder lezen terugvindt. */
+  .ketenpunt { padding: 8px 14px; border-bottom: 1px solid var(--line);
+               font-size: 14.5px; line-height: 1.45; }
+  .ketenpunt:last-of-type { border-bottom: 0; }
+  .ketenpunt .naam { font-weight: 650; }
+  .ketenpunt .bronlink { color: var(--accent-ink); font-size: 12.5px;
+                         white-space: nowrap; }
+  .ketenpunt.veranderd { box-shadow: inset 3px 0 0 var(--accent); }
+  .ketenpunt.afgerond .naam::after { content: ' \2713'; color: var(--olijf); }
+  .ketennieuw { display: block; margin-top: 5px; color: var(--accent-ink);
+                text-decoration: none; }
+  .ketennieuw .bron { color: var(--ink-3); font-size: 12.5px; }
+  .ketenduiding { margin-top: 4px; color: var(--ink-2, var(--ink-3)); font-style: italic; }
+  .ketenleeg { padding: 11px 14px 4px; font-size: 14.5px; }
+  .ketenkop { padding: 13px 14px 3px; font-family: var(--serif);
+              font-weight: 650; font-size: 15px; border-top: 1px solid var(--line);
+              margin-top: 4px; }
+  .ketenrij { display: flex; gap: 10px; padding: 4px 14px; font-size: 14px; }
+  .ketenrij .wanneer { color: var(--ink-3); flex: none; min-width: 74px; }
+  .ketenvoet { padding: 6px 14px 10px; color: var(--ink-3); font-size: 12.5px; }
   .uitlegvak { margin-top: 12px; }
   .uitlegvak summary { cursor: pointer; font-size: 13.5px; color: var(--accent-ink); }
   .uitlegvak p { font-size: 13.5px; color: var(--ink-3); line-height: 1.55; margin: 9px 0 0; }
@@ -7481,6 +7504,105 @@ function nieuweZin(zinnen, titel, streng) {
    kop, maar niet als die niets zegt: bij Nature Today is de kop een datum
    ("Natuurjournaal 8 november 2026") en zit de inhoud in de toelichting, en bij
    de zeldzaamheden is het een kale soortnaam -- dan hoort de provincie erbij. */
+/* Het blok AI-keten (5 december 2026). De inhoud komt uit `keten.py`, dat
+ * één keer per dag het nieuws per volgpunt weegt; zie de LEESMIJ.
+ *
+ * Alles via textContent: de zinnen komen van een model.
+ *
+ * Is er nergens iets verschoven, dan staat er één regel en klapt de stand van
+ * zaken onder een kopje weg. Dat is Gerts eigen regel ("geen nieuws in het
+ * hele onderdeel: één regel"), en het kopje is er zodat de statusregels toch
+ * te vinden zijn zonder dat ze elke stille dag een scherm vullen.
+ */
+function tekenKeten(k) {
+  const vak = document.createElement('div');
+  const maak = (tag, klasse, tekst) => {
+    const e = document.createElement(tag);
+    if (klasse) e.className = klasse;
+    if (tekst != null) e.textContent = tekst;
+    return e;
+  };
+  const link = (href, tekst, klasse) => {
+    const a = maak('a', klasse, tekst);
+    if (/^https?:\/\//.test(href || '')) {
+      a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    }
+    return a;
+  };
+  const punten = k.punten || [];
+  const stil = k.nagekeken !== false && !punten.some(p => p.nieuw);
+
+  const tekenPunten = () => {
+    for (const p of punten) {
+      const d = maak('div', 'ketenpunt' + (p.nieuw ? ' veranderd' : '') +
+                            (p.afgerond ? ' afgerond' : ''));
+      d.append(maak('span', 'naam', p.naam), document.createTextNode('  ' + p.status));
+      if (p.statusbron && p.statusbron.link && !p.nieuw) {
+        d.append(document.createTextNode(' '),
+                 link(p.statusbron.link, p.statusbron.bron, 'bronlink'));
+      }
+      if (p.nieuw) {
+        const a = link(p.bron && p.bron.link, p.nieuw, 'ketennieuw');
+        if (p.bron && p.bron.bron) a.append(maak('span', 'bron', '  ' + p.bron.bron));
+        d.append(a);
+      }
+      if (p.duiding) d.append(maak('div', 'ketenduiding', 'Duiding: ' + p.duiding));
+      vak.append(d);
+    }
+  };
+
+  if (stil) {
+    vak.append(maak('div', 'ketenleeg', 'Geen verschuivingen in de AI-keten.'));
+    /* Zelfde knop en opslag als de kopjes in een nieuwsblok. */
+    const sleutel = 'keten|stand';
+    const open = !!ui.kopOpen[sleutel];
+    const knop = maak('button', 'subkop' + (open ? ' open' : ''));
+    knop.type = 'button';
+    knop.dataset.sleutel = 'kop:' + sleutel;
+    knop.innerHTML = '<span class="naam">Stand van zaken</span>' +
+                     '<span class="aantal"></span><span class="pijl">&#9656;</span>';
+    knop.querySelector('.aantal').textContent = punten.length;
+    knop.addEventListener('click', () => {
+      ui.kopOpen[sleutel] = !ui.kopOpen[sleutel];
+      herteken(tekenBriefing, 'kop:' + sleutel);
+    });
+    vak.append(knop);
+    if (open) tekenPunten();
+  } else {
+    tekenPunten();
+  }
+
+  if (k.kalender && k.kalender.length) {
+    vak.append(maak('div', 'ketenkop', 'Komende twee weken'));
+    for (const r of k.kalender) {
+      const rij = maak('div', 'ketenrij');
+      rij.append(maak('span', 'wanneer', r.wanneer), maak('span', '', r.tekst));
+      vak.append(rij);
+    }
+  }
+  const koers = (k.koersen && k.koersen.regels) || [];
+  if (koers.length) {
+    vak.append(maak('div', 'ketenkop', k.koersen.vrijdag ? 'Koersen deze week' : 'Koersen'));
+    for (const r of koers) vak.append(maak('div', 'ketenrij', r));
+  }
+  if (k.nagekeken === false) {
+    vak.append(maak('div', 'ketenvoet',
+      'Vandaag niet nagekeken: dit is de stand van de vorige keer.'));
+  } else if (k.geschreven) {
+    vak.append(maak('div', 'ketenvoet', 'Nagekeken om ' + k.geschreven + '. Geen beleggingsadvies.'));
+  }
+  return vak;
+}
+
+/* Twee regels voor op de knop van het blok AI-keten. */
+function ketenKort(k) {
+  if (!k) return [];
+  const veranderd = (k.punten || []).filter(p => p.nieuw);
+  if (veranderd.length) return veranderd.slice(0, 2).map(p => p.naam + ': ' + p.nieuw);
+  if (k.nagekeken === false) return ['Vandaag niet nagekeken'];
+  return ['Geen verschuivingen in de AI-keten.'];
+}
+
 function voorproefVan(it) {
   const kop = it.toon || it.titel || '';
   if (it.toelichting && /^(vandaag in de natuur|natuurjournaal)\b/i.test(kop)) {
@@ -7952,7 +8074,7 @@ function tekenBriefing() {
                     natuur:'var(--olijf)', vogels:'var(--olijf)',
                     hemel:'var(--leisteen)',
                     trektellen:'var(--olijf)', weer:'var(--teal)',
-                    sport:'var(--teal)' };
+                    sport:'var(--teal)', keten:'var(--warm)' };
 
   /* Bewaarde berichten, bovenaan en standaard dicht. Dit hangt niet aan de dag
      die je bekijkt: het is jouw lijstje en het staat in `oprij.v1`, dus het gaat
@@ -8073,6 +8195,7 @@ function tekenBriefing() {
       const regels = b.id === 'weer'
         ? [weerKort(b.weer) === weerregel ? '' : 'Vandaag: ' + weerKort(b.weer)]
         : b.id === 'sport' ? sportKort(b.sport)
+        : b.id === 'keten' ? ketenKort(b.keten)
         : b.items.slice(0, 2).map(voorproefVan);
       if (regels.some(Boolean)) {
         const vp = document.createElement('span');
@@ -8132,6 +8255,7 @@ function tekenBriefing() {
       }
 
       if (b.id === 'sport' && b.sport) inhoud.append(tekenSport(b.sport));
+      if (b.id === 'keten' && b.keten) inhoud.append(tekenKeten(b.keten));
 
       /* Eén bericht als element. Apart, omdat de items nu op twee plekken
          gemaakt worden: los, en binnen een ingeklapt kopje. */
