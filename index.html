@@ -1911,9 +1911,9 @@ const TRAINING = {
   a: {
     naam: 'Kracht A', onder: 'Onderlichaam & rug', duur: '30–35 min', soort: 'kracht',
     oefeningen: [
-      ['Deadlift', 'halter 60 kg (stang + 2 × 20)', '3 × 5',
+      ['Deadlift', 'halter 70 kg (stang + 2 × 25)', '3 × 5',
        'Stang op de grond boven het midden van je voeten, schenen er bijna tegenaan. Buig door je heupen én je knieën en pak de stang net buiten je benen. Trek je schouderbladen omlaag (oksels naar je achterzakken) en trek de stang omhoog tot hij tegen de schijven klikt, zonder dat hij al van de grond komt. Dan een grote hap lucht in je buik, adem vast, buik hard. Duw nu de grond van je af en houd de stang tegen je benen; bovenin sta je rechtop, zonder achterover te hangen, en pas daar adem je uit. Terug gaat andersom: eerst je heupen naar achteren, dan langs je knieën omlaag. Elke herhaling staat hij even stil op de grond, en voor de volgende zet je de lucht en de spanning opnieuw.',
-       'Doel voor 1 juli 2027: 120 kg × 5. De zwaarste til van de week, dus de eerste van de dag. Je begon op 2 december op 60 kg; leg er elke A-dag 10 bij, zolang de laatste herhaling eruitziet als de eerste. 70 is 2 × 25, 80 is 2 × 25 plus 2 × 5, 90 met 2 × 10, 100 met 2 × 15. Wordt hij trager of buigt je rug mee, dan is 10 kg per keer voorbij: blijf op dat gewicht en bouw op naar 3 × 8, dan pas weer 10 erbij op 3 × 5. Voel je het in je onderrug, dan zit het bijna altijd in één van drie dingen: je heupen staan bij de start te hoog (dan wordt het een stijve-benenlift), de stang komt los van je benen, of de spanning is weg voordat hij van de grond komt. Een licht vermoeid gevoel daar mag, een scherpe of uitstralende pijn niet: dan stop je. Zet je telefoon eens van opzij neer en film een set; dat zegt meer dan elk gevoel. Klemmen erop, en sta op de tegels en niet op de mat: die schuift.'],
+       'Doel voor 1 juli 2027: 120 kg × 5. De zwaarste til van de week, dus de eerste van de dag. Je begon op 2 december op 60 kg en deed op 6 december 70; leg er elke A-dag 10 bij, zolang de laatste herhaling eruitziet als de eerste. 70 is 2 × 25, 80 is 2 × 25 plus 2 × 5, 90 met 2 × 10, 100 met 2 × 15. Wordt hij trager of buigt je rug mee, dan is 10 kg per keer voorbij: blijf op dat gewicht en bouw op naar 3 × 8, dan pas weer 10 erbij op 3 × 5. Voel je het in je onderrug, dan zit het bijna altijd in één van drie dingen: je heupen staan bij de start te hoog (dan wordt het een stijve-benenlift), de stang komt los van je benen, of de spanning is weg voordat hij van de grond komt. Een licht vermoeid gevoel daar mag, een scherpe of uitstralende pijn niet: dan stop je. Zet je telefoon eens van opzij neer en film een set; dat zegt meer dan elk gevoel. Klemmen erop, en sta op de tegels en niet op de mat: die schuift.'],
       ['Bulgarian split squat', 'dumbbells 7,5 kg · bank', '3 × 8 per been',
        'Rug naar de bank, een grote stap ervandaan. Wreef van je achterste voet op de bank. Zak recht omlaag tot je voorste bovenbeen horizontaal is — knie boven je voet, romp rechtop. Omhoog via je voorste hiel.',
        'De vaste van 7,5 kg: eenbenig maakt die ineens wél zwaar. Haal je 3 × 8 per been met gemak, dan zijn de verstelbare van 11 kg de volgende stap. Daarna houd je geen dumbbells meer vast maar een bumperschijf, met twee handen tegen je borst: 15, dan 20, dan 25 kg. Dat is meteen makkelijker in balans, want het gewicht zit voor je in plaats van naast je. Wordt dat ook licht, dan eerst langzamer omlaag (drie tellen) voordat je zwaarder gaat.'],
@@ -2226,9 +2226,19 @@ function gedaanOp(datum, gewoonte) {
   return !!d[gewoonte.id];
 }
 
+/* Hoe vaak iets op een dag telt. Voor alles 0 of 1, behalve training: sinds
+   6 december 2026 kan er een tweede op dezelfde dag bij (`training2`). Gert
+   liep die ochtend én deed 's avonds Kracht A, omdat hij de dag erna niet
+   kon, en wilde dat allebei voor de week en de maand telt. De dagstip
+   (gedaanOp) blijft gewoon aan of uit. */
+function aantalOp(datum, gewoonte) {
+  if (!gedaanOp(datum, gewoonte)) return 0;
+  return gewoonte.uitTraining && dag(datum).training2 ? 2 : 1;
+}
+
 function telWeek(maandag, gewoonte) {
   let n = 0;
-  for (const datum of weekDagen(maandag)) if (gedaanOp(datum, gewoonte)) n++;
+  for (const datum of weekDagen(maandag)) n += aantalOp(datum, gewoonte);
   return n;
 }
 
@@ -2433,7 +2443,7 @@ function uitdagingVerwacht(nu) {
 function uitdagingGedaan() {
   let n = 0;
   for (const datum in st.dagen) {
-    if (datum >= UITDAGING.van && datum <= UITDAGING.tot && st.dagen[datum].training) n++;
+    if (datum >= UITDAGING.van && datum <= UITDAGING.tot) n += trainingenOp(datum).length;
   }
   return n;
 }
@@ -3165,7 +3175,7 @@ function tekenSport(sp) {
 function tekenLoop(binnenin) {
   if (vandaag() < LOOPOPBOUW.van) return null;
 
-  const vandaagLoop = trainingVan(vandaag()) === 'lopen';
+  const vandaagLoop = trainingenOp(vandaag()).includes('lopen');
   const vanVandaag = (st.dagen[vandaag()] || {}).loop || null;
   const dagen = loopDagen(4);
   const vak = el('div');
@@ -4320,7 +4330,7 @@ function standOp(datum, venster, eerste) {
     if (!doel || !begin || begin > datum) continue;
     const dagen = Math.min(venster, dagenTussen(begin, datum) + 1);
     let aantal = 0;
-    for (let i = 0; i < dagen; i++) if (gedaanOp(plusDagen(datum, -i), g)) aantal++;
+    for (let i = 0; i < dagen; i++) aantal += aantalOp(plusDagen(datum, -i), g);
     const nodig = doel * Math.max(dagen, 7) / 7;
     per[g.id] = { aantal, nodig, dagen };
     if (dagen >= 7) { som += Math.min(1, aantal / nodig); n++; }
@@ -4486,7 +4496,7 @@ function tbOverzicht(begin, nu, eerste) {
   const training = GEWOONTES.find(g => g.id === 'training');
   const tel = (g, van, tot) => {
     let n = 0;
-    for (let d = van; d <= tot; d = plusDagen(d, 1)) if (gedaanOp(d, g)) n++;
+    for (let d = van; d <= tot; d = plusDagen(d, 1)) n += aantalOp(d, g);
     return n;
   };
 
@@ -5033,7 +5043,7 @@ function tbVoornemenMaanden(nu) {
     const tot = van.slice(0, 8) + String(lengte).padStart(2, '0');
     const doel = Math.round(lengte * UITDAGING.perWeek / 7);
     let n = 0;
-    for (let d = van; d <= tot && d <= nu; d = plusDagen(d, 1)) if (gedaanOp(d, g)) n++;
+    for (let d = van; d <= tot && d <= nu; d = plusDagen(d, 1)) n += aantalOp(d, g);
     const loopt = van <= nu && nu <= tot;
     if (n >= doel) volle.push(MAANDEN[maand]);
     const hoogte = Math.min(1, n / doel) * 100;
@@ -7129,7 +7139,7 @@ function toonVerhaal(nr) {
    (na kracht komt lopen, na lopen kracht). */
 function startTraining() {
   const gedaan = trainingVan(vandaag());
-  if (gedaan) return startKaart('training', 'Training', 'Vandaag: ' + TRAINING[gedaan].naam);
+  if (gedaan) return startKaart('training', 'Training', 'Vandaag: ' + trainingNamen(vandaag()));
   /* Sinds het blok met de strepen weg is (22 november 2026) staat hier wat
      er vandaag aan de beurt is, of hoe ver de sessie van vandaag is. */
   const sessie = sessieVandaag();
@@ -8319,8 +8329,22 @@ function tekenBriefing() {
    niets geblokkeerd, het is een voorstel.
    =================================================================== */
 
+/* De training van die dag; zijn het er twee, dan de laatste. */
 function trainingVan(datum) {
-  return dag(datum).training || null;
+  const d = dag(datum);
+  return d.training2 || d.training || null;
+}
+
+/* Alle trainingen van die dag, in de volgorde van afvinken: [] , [x] of [x, y].
+   `training2` is de uitzondering voor een dubbele dag (sinds 6 december 2026);
+   de weekbolletjes en de reservekopie werken verder met `training`. */
+function trainingenOp(datum) {
+  const d = dag(datum);
+  return [d.training, d.training2].filter(Boolean);
+}
+
+function trainingNamen(datum) {
+  return trainingenOp(datum).map(id => TRAINING[id].naam).join(' en ');
 }
 
 /* De laatste keren dat er getraind is, nieuwste eerst. */
@@ -8329,8 +8353,9 @@ function trainingHistorie(aantal) {
   const d = new Date();
   for (let i = 0; i < 60 && uit.length < aantal; i++) {
     const datum = sleutelVan(d);
-    const t = trainingVan(datum);
-    if (t) uit.push({ datum, soort: t });
+    for (const t of trainingenOp(datum).reverse()) {
+      if (uit.length < aantal) uit.push({ datum, soort: t });
+    }
     d.setDate(d.getDate() - 1);
   }
   return uit;
@@ -8359,15 +8384,40 @@ function trainingDezeWeek() {
 
 function zetTraining(id) {
   const d = dag(vandaag(), true);
-  if (d.training === id) delete d.training;   /* nog eens tikken = terugnemen */
-  else d.training = id;
+  let aan;
+  if (d.training2 === id) {               /* nog eens tikken = terugnemen */
+    delete d.training2;
+    aan = false;
+  } else if (d.training === id) {
+    if (d.training2) d.training = d.training2;   /* de tweede schuift op */
+    else delete d.training;
+    delete d.training2;
+    aan = false;
+  } else if (!d.training) {
+    d.training = id;
+    aan = true;
+  } else {
+    /* Al een andere afgevinkt. Tot 6 december 2026 verving de tweede de
+       eerste, en telde een dubbele dag dus als één. Nu vraagt hij het: een
+       tweede training is de uitzondering, een verkeerde tik komt ook voor. */
+    if (d.training2) {
+      alert('Vandaag staan er al twee afgevinkt. Tik er eerst een uit.');
+      return;
+    }
+    if (!confirm('Vandaag staat ' + TRAINING[d.training].naam + ' al afgevinkt.\n\n' +
+                 TRAINING[id].naam + ' als tweede training erbij tellen?\n\n' +
+                 'Verkeerd getikt? Kies Annuleren en tik eerst ' +
+                 TRAINING[d.training].naam + ' uit.')) return;
+    d.training2 = id;
+    aan = true;
+  }
   bewaar();
   tekenAlles();
-  zeg(d.training ? TRAINING[id].naam + ' afgevinkt' : 'Afvinken teruggenomen');
+  zeg(aan ? TRAINING[id].naam + ' afgevinkt' : 'Afvinken teruggenomen');
 
   /* Vieren pas ná het opslaan en alleen bij het aanvinken -- niet als je het
      terugneemt. De vijfde van de week is het moment: dan is de week binnen. */
-  if (!d.training) return;
+  if (!aan) return;
   const maandag = maandagVan(vandaag());
   const week = telWeek(maandag, GEWOONTES.find(g => g.id === 'training'));
   if (week >= (st.doelen.training || 5)) {
@@ -8722,7 +8772,7 @@ function tekenRustbalk(stand, gedaanVandaag) {
   const klaar = !stand.volgende;
   /* Alles af én het dagvinkje staat: dan is er niets meer te doen en hoeft er
      ook geen balk in de weg te hangen. */
-  if (klaar && gedaanVandaag === stand.id) return null;
+  if (klaar && trainingenOp(vandaag()).includes(stand.id)) return null;
 
   /* Vier standen, en de grote knop zegt steeds wat de volgende stap is
      (29 november 2026, op Gerts verzoek: "ik klik op een vinkje en dan gaat
@@ -8796,7 +8846,9 @@ function tekenRustbalk(stand, gedaanVandaag) {
    voorkeur die aan de beurt is): dan staat Begin al klaar. */
 function balkTraining(lopend, gedaanVandaag, voorstel) {
   if (lopend) return lopend;
-  if (gedaanVandaag) return null;
+  /* Na het lopen kan er sinds 6 december 2026 nog een krachttraining bij;
+     alleen een afgevinkte krachtdag houdt de balk dus dicht. */
+  if (gedaanVandaag && trainingenOp(vandaag()).some(x => TRAINING[x].soort === 'kracht')) return null;
   const kandidaten = [voorstel && voorstel.id, ...TRAINING_VOLGORDE]
     .filter(id => id && TRAINING[id].soort === 'kracht' && ui.blokOpen['tr-' + id]);
   return kandidaten.length ? setStand(kandidaten[0]) : null;
@@ -8806,6 +8858,7 @@ function tekenTraining() {
   const doel = document.getElementById('tab-training');
   const stuk = document.createDocumentFragment();
   const gedaanVandaag = trainingVan(vandaag());
+  const alleVandaag = trainingenOp(vandaag());
   const week = trainingDezeWeek();
   const voorstel = voorstelVandaag();
   const lopend = sessieVandaag();
@@ -8831,7 +8884,7 @@ function tekenTraining() {
   advies.className = 'speler';
   advies.innerHTML = gedaanVandaag
     ? '<div class="label">Vandaag gedaan</div><b style="font-family:var(--serif);font-size:19px">' +
-      TRAINING[gedaanVandaag].naam + '</b>'
+      trainingNamen(vandaag()) + '</b>'
     : '<div class="label">Vandaag aan de beurt</div><b style="font-family:var(--serif);font-size:19px">' +
       TRAINING[voorstel.id].naam + '</b><div class="label" style="margin:6px 0 0">' +
       voorstel.reden + '</div>';
@@ -8847,17 +8900,18 @@ function tekenTraining() {
     rij.className = 'trainingrij';
 
     const vink = document.createElement('button');
-    vink.className = 'vinkknop' + (gedaanVandaag === id ? ' aan' : '');
+    const afgevinkt = alleVandaag.includes(id);
+    vink.className = 'vinkknop' + (afgevinkt ? ' aan' : '');
     vink.setAttribute('aria-label', t.naam + ' afvinken voor vandaag');
     /* Een leeg vlak leest niet als een knop. Een open rondje wel, en het zegt
        meteen dat er nog niets is afgevinkt. */
-    vink.textContent = gedaanVandaag === id ? '✓' : '○';
+    vink.textContent = afgevinkt ? '✓' : '○';
     /* Dit rondje leek een startknop, maar betekent "hele training gedaan".
        Bij een krachttraining waarvan nog geen set is afgevinkt vraagt hij het
        daarom eerst; beginnen doe je met Begin onderin. Voor een dag waarop je
        trainde zonder de app blijft het gewoon kunnen. */
     vink.addEventListener('click', () => {
-      if (t.soort === 'kracht' && gedaanVandaag !== id && !setStand(id).gedaan &&
+      if (t.soort === 'kracht' && !afgevinkt && !setStand(id).gedaan &&
           !confirm(t.naam + ' helemaal gedaan, zonder sets af te vinken?\n\n' +
                    'Wil je beginnen, tik dan onderin op Begin.')) return;
       zetTraining(id);
