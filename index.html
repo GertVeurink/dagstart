@@ -1527,6 +1527,7 @@
      de 44 die Apple als ondergrens noemt. Wat je de vorige keer deed staat er
      grijs naast: dat is informatie, geen knop. */
   .sets { padding: 0 8px 10px; }
+  .oef-film { display: block; margin: -2px 0 8px 58px; font-size: 14px; color: var(--accent); text-decoration: none; }
   .setkop, .setrij {
     display: grid; align-items: center; column-gap: 6px;
     grid-template-columns: 28px minmax(0, 1fr) 52px 52px 60px;
@@ -1976,6 +1977,27 @@ const TRAINING = {
   },
 };
 const TRAINING_VOLGORDE = ['a', 'b', 'lopen'];
+
+/* Per oefening één filmpje over de techniek (6 december 2026, Gerts vraag om
+   blessures te voorkomen). Gekozen op de maker: fysiotherapeuten en bekende
+   krachtcoaches. Dezelfde staan als QR-code in "Techniek Kracht A en B.pdf",
+   gemaakt door bron/maak-techniek-pdf.py; dat script weigert te bouwen als ze
+   hier anders zijn. Het id is dat van YouTube. */
+const FILMPJE = {
+  'Deadlift': 'wYREQkVtvEc',
+  'Bulgarian split squat': 'hPlKPjohFS0',
+  'Roeien voorovergebogen': 'kBWAon7ItDw',
+  'Heupbrug met halter': 'rTqhhHfooxg',
+  'Pallof press': '5_8d8vHgZvU',
+  'Plank': 'A2b2EmIg0dA',
+  'Boksbal': 'jhcIjFgz2bI',
+  'Bankdrukken': 'BYKScL2sgCs',
+  'Push-ups': 'IODxDxX7oi4',
+  'Schouderdrukken': 'j8RXS97oK3w',
+  'Lat pulldown': 'RdT8bs2nKNM',
+  'Face pull': 'uX5W2kynMIo',
+  'Dead bug': '0XVbn86Btj0',
+};
 
 /* ---------- waar dit naartoe gaat ----------
  *
@@ -8990,6 +9012,19 @@ function tekenTraining() {
           herteken(tekenTraining, 'oef:' + sleutel);
         });
         o.append(bovenkant);
+        /* Op de achterkant, onder de uitleg, het filmpje. Een link mag niet
+           ín de knop staan (dan draait de kaart om in plaats van dat de link
+           opengaat), dus hij komt eronder. */
+        if (achter && FILMPJE[naam]) {
+          /* Niet via el(): binnen deze lus is `el` de sectie van de dag. */
+          const film = document.createElement('a');
+          film.className = 'oef-film';
+          film.href = 'https://youtu.be/' + FILMPJE[naam];
+          film.target = '_blank';
+          film.rel = 'noopener';
+          film.textContent = '▶ Filmpje over de techniek';
+          o.append(film);
+        }
         /* De setregels staan er altijd, de uitleg alleen na een tik op de
            naam: tijdens het trainen wil je afvinken, niet lezen. */
         if (schema) o.append(tekenSets(id, n, schema, stand, eerder));
