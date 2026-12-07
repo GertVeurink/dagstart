@@ -7433,6 +7433,10 @@ function nieuweZin(zinnen, titel, streng) {
 /* Sinds dezelfde dag ook voor de volgpunten bovenaan Internationaal. Dezelfde
  * tekening, met eigen woorden voor de stille dag (`opties.leeg`), een eigen
  * uitklapsleutel, en zonder de zin over beleggingsadvies. */
+/* De blokken met volgpunten bovenaan: Internationaal en Tweede Kamer (id
+   "bron") sinds 5 december 2026, Nationaal sinds 7 december. */
+const VOLGBLOKKEN = ['nationaal', 'internationaal', 'bron'];
+
 function tekenKeten(k, opties) {
   const o = Object.assign({ leeg: 'Geen verschuivingen in de AI-keten.',
                             sleutel: 'keten|stand', advies: true }, opties || {});
@@ -8098,7 +8102,7 @@ function tekenBriefing() {
         : b.id === 'keten' ? ketenKort(b.keten)
         /* Bij Internationaal eerst wat er in de volgpunten verschoof; is daar
            niets, dan de eerste twee koppen zoals altijd. */
-        : (b.id === 'internationaal' || b.id === 'bron') && b.volg &&
+        : VOLGBLOKKEN.includes(b.id) && b.volg &&
           (b.volg.punten || []).some(p => p.nieuw)
           ? ketenKort(b.volg)
         : b.items.slice(0, 2).map(voorproefVan);
@@ -8163,7 +8167,7 @@ function tekenBriefing() {
       if (b.id === 'keten' && b.keten) inhoud.append(tekenKeten(b.keten));
       /* Volgpunten bovenaan Internationaal en (sinds dezelfde dag) Tweede
          Kamer, waarvan het blok-id om historische redenen "bron" is. */
-      if ((b.id === 'internationaal' || b.id === 'bron') && b.volg) {
+      if (VOLGBLOKKEN.includes(b.id) && b.volg) {
         inhoud.append(tekenKeten(b.volg, { leeg: 'Geen verschuivingen in de volgpunten.',
                                            sleutel: b.id + '|stand', advies: false }));
         /* Een kop tussen de volgpunten en het gewone nieuws, anders loopt het
