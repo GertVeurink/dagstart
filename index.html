@@ -6284,7 +6284,20 @@ function luchtLagen() {
     if (pogingen.length) beeld.src = pogingen[0]; else beeld.remove();
   });
   beeld.src = pogingen[0];
-  const film = luchtFilm(s + '-' + dagdeel + '-' + weer);
+  /* Het filmpje hoort bij de foto die echt in beeld staat. Heeft dit seizoen
+     geen eigen foto, dan leent het die van het seizoen ervoor, en dan ook
+     dat filmpje (tot 12 december 2026 niet: op een winterse regen- of
+     mistmiddag stond de foto daardoor stil). Heeft het seizoen wél een eigen
+     foto zonder filmpje, dan geen filmpje: dat van de herfst begint met een
+     ander beeld en zou eroverheen springen. */
+  const naam = z => z + '-' + dagdeel + '-' + weer;
+  let film = luchtFilm(naam(s));
+  if (!film) {
+    film = luchtFilm(naam(vorig), true);
+    if (film) beeld.addEventListener('load', () => {
+      if (beeld.src.endsWith('/' + naam(vorig) + '.jpg')) film.begin(); else film.remove();
+    });
+  }
   return { dagdeel, weer, seizoen, beeld, film };
 }
 
@@ -6534,7 +6547,7 @@ const LUCHT_FILMS = ['herfst-ochtend-mist', 'herfst-ochtend-helder', 'herfst-och
      winter leent ze zolang er geen eigen winterregen is) en de bewolkte
      wintermiddag en -avond (eigen sneeuwfoto's). */
   'herfst-middag-regen', 'herfst-avond-regen', 'winter-middag-bewolkt', 'winter-avond-bewolkt'];
-function luchtFilm(naam) {
+function luchtFilm(naam, later) {
   if (!LUCHT_FILMS.includes(naam)) return null;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   if (navigator.connection && navigator.connection.saveData) return null;
@@ -6546,8 +6559,11 @@ function luchtFilm(naam) {
     v.classList.remove('speelt');
     setTimeout(() => { v.currentTime = 0; v.play().catch(() => {}); }, 1100);
   });
-  /* Pas na het tekenen beginnen, zodat het filmpje de rest niet ophoudt. */
-  setTimeout(() => { v.src = 'lucht/' + naam + '.mp4'; v.play().catch(() => {}); }, 400);
+  /* Pas na het tekenen beginnen, zodat het filmpje de rest niet ophoudt.
+     Met `later` begint het pas als luchtLagen() zegt dat het beeld eronder
+     echt dit beeld is (v.begin). */
+  v.begin = () => setTimeout(() => { v.src = 'lucht/' + naam + '.mp4'; v.play().catch(() => {}); }, 400);
+  if (!later) v.begin();
   return v;
 }
 
@@ -6679,8 +6695,11 @@ window.addEventListener('scroll', luchtBijScrollen, { passive: true });
    Op een iPhone mag een pagina de beweging pas lezen na toestemming, en die
    vraag mag alleen na een tik. Daarom: tik op de foto zelf (niet op de
    koppen of een knop; die doen hun eigen ding). Zegt Gert nee, dan wordt het
-   niet opnieuw gevraagd (`kantelen` in st). Op de computer volgt het de muis
-   boven de lucht.
+   niet opnieuw gevraagd tot de app opnieuw opent (`kantel.geweigerd`, alleen
+   in het geheugen). Tot 12 december 2026 stond dat nee voorgoed in st, en
+   na één verkeerde tik was kantelen nooit meer aan te zetten. iOS vergeet
+   de toestemming bij een herstart toch, dus langer onthouden hoeft niet.
+   Op de computer volgt het de muis boven de lucht.
 
    **Vanzelf bewegen (29 november 2026).** iOS onthoudt die toestemming niet
    voor een webapp: na elke herstart vroeg hij het opnieuw, en Gert vond dat
@@ -6688,7 +6707,7 @@ window.addEventListener('scroll', luchtBijScrollen, { passive: true });
    weer, in twee tempo's die niet samenvallen, zodat het nooit als een lus
    voelt. Komen er echte kantelgegevens binnen (na een tik op de foto, of op
    Android), of beweegt de muis erover, dan neemt dat het over. */
-const kantel = { x: 0, y: 0, dx: 0, dy: 0, raam: false, basis: null, luistert: false, muisTot: 0 };
+const kantel = { x: 0, y: 0, dx: 0, dy: 0, raam: false, basis: null, luistert: false, muisTot: 0, geweigerd: false };
 function kantelNaar(x, y) {
   kantel.dx = Math.max(-1, Math.min(1, x));
   kantel.dy = Math.max(-1, Math.min(1, y));
@@ -6720,12 +6739,11 @@ function luisterKantelen() {
 }
 function vraagKantelen() {
   const D = window.DeviceOrientationEvent;
-  if (!D || kantel.luistert || st.kantelen === 'nee') return;
+  if (!D || kantel.luistert || kantel.geweigerd) return;
   if (typeof D.requestPermission !== 'function') { luisterKantelen(); return; }
   D.requestPermission().then(antwoord => {
-    if (antwoord === 'granted') { luisterKantelen(); st.kantelen = 'ja'; }
-    else st.kantelen = 'nee';
-    bewaar();
+    if (antwoord === 'granted') { luisterKantelen(); st.kantelen = 'ja'; bewaar(); }
+    else kantel.geweigerd = true;
   }).catch(() => {});
 }
 /* Telefoons die geen toestemming vragen (Android) luisteren meteen. */
