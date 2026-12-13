@@ -1886,9 +1886,11 @@ const GEWOONTES = [
      reservekopie. */
   { id: 'training',  naam: 'Training',             kort: 'Training',    soort: 'min', uitTraining: true, tegel: true },
   { id: 'wandeling', naam: 'Lange wandeling',      kort: 'Wandeling',   soort: 'min', tegel: true },
-  { id: 'mindful',   naam: 'Mindfulness',          kort: 'Mindfulness', soort: 'min', tegel: true },
   { id: 'smoothie',  naam: 'Smoothie-ontbijt',     kort: 'Smoothie',    soort: 'min', tegel: true },
   { id: 'veg',       naam: 'Vegetarisch',          soort: 'min', uitEten: 'veg' },
+  /* Mindfulness stond hier tot 13 december 2026, drie keer per week. Gert
+     haalde hem eruit. Wat er onder `dagen[datum].mindful` staat, blijft in de
+     opslag en de reservekopie, en `heeftIets()` kijkt er nog naar. */
   /* Geen chips stond hier van 2 november tot 25 november 2026, vijf dagen per
      week. Gert haalde hem eruit omdat hij geen chips meer eet: net als alcohol
      en zoogdier is een vinkje voor iets dat voorbij is geen steun meer. Wat er
@@ -1904,7 +1906,8 @@ const GEWOONTES = [
      meer. Wil hij ze ooit terug, dan is dat deze regel. */
 ];
 
-/* Het schema uit het trainingsplan: twee krachtdagen en een loopdag, om en om.
+/* Het schema uit het trainingsplan: twee krachtdagen en een loopdag, om en om
+   (tot 1 januari 2027; daarna 4 × kracht en 2 × lopen per week, `WEEKRITME`).
    Die volgorde is geen detail — elke dag lopen is bij 100 kg en 51 jaar vragen
    om een knie of achillespees, en dat staat met zoveel woorden in het plan. De
    app stelt daarom steeds voor wat aan de beurt is. */
@@ -2105,8 +2108,38 @@ const PICTO = {
 
 
 
-const STANDAARD_DOELEN = { sport: 2, wandeling: 1, mindful: 3, smoothie: 3, veg: 2,
-                           training: 5 };
+const STANDAARD_DOELEN = { sport: 2, wandeling: 1, smoothie: 3, veg: 4,
+                           training: 5, trainingRitme: 6 };
+
+/* Een doel dat Gert later anders wilde dan wat er op zijn toestel bewaard
+   staat. `st.doelen` gaat vóór `STANDAARD_DOELEN`, dus een nieuwe standaard
+   alleen komt bij hem nooit aan. Elke bijstelling wordt één keer toegepast en
+   onthouden in `st.doelen.bijgesteld`; zet hij het daarna zelf anders in
+   Instellingen, dan blijft dat staan. Vegetarisch ging op 13 december 2026
+   van 2 naar 4 per week, op zijn vraag. */
+const DOEL_BIJSTELLINGEN = [
+  { id: 'veg', doel: 4, sinds: '2026-12-13' },
+];
+
+/* Het weekritme vanaf 1 januari 2027, op Gerts vraag van 13 december 2026.
+   Hij deed soms kracht en lopen op één dag en vroeg om 5 × kracht en
+   2 × lopen. Het werd 4 × kracht (A twee keer, B twee keer) en 2 × lopen,
+   zes per week met een rustdag: hij valt bijna een kilo per week af en
+   herstelt daardoor trager, met vijf krachtdagen kwam dag A (de deadlift)
+   twee à drie keer per week, en twee keer per spiergroep is genoeg. Twee keer
+   lopen is precies het rondje en de lange dag.
+
+   Tot die datum blijft kracht en lopen om en om, met vijf per week. Het
+   weekdoel wisselt per week en niet per dag: de week van maandag
+   28 december telt nog met vijf, het nieuwe doel geldt vanaf maandag
+   4 januari. Het voorstel van vandaag volgt het ritme vanaf 1 januari zelf. */
+const WEEKRITME = { vanaf: '2027-01-01', a: 2, b: 2, lopen: 2, ervoor: 5 };
+const TELWOORD = ['nul', 'een', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven'];
+
+/* Hoeveel trainingen er in de week van die maandag horen, of op die dag. */
+function trainingenPerWeek(datum) {
+  return datum >= WEEKRITME.vanaf ? WEEKRITME.a + WEEKRITME.b + WEEKRITME.lopen : WEEKRITME.ervoor;
+}
 
 const LABELS = [
   { id: 'bellen', naam: 'Bellen' },
@@ -2147,6 +2180,13 @@ function leeg() {
    deze toetsen over. Komt er een veld bij, zet het dan in leeg() én hier. */
 function vormGoed() {
   st.doelen = Object.assign({}, STANDAARD_DOELEN, st.doelen || {});
+  if (!Array.isArray(st.doelen.bijgesteld)) st.doelen.bijgesteld = [];
+  for (const b of DOEL_BIJSTELLINGEN) {
+    const sleutel = b.id + '@' + b.sinds;
+    if (st.doelen.bijgesteld.includes(sleutel)) continue;
+    st.doelen[b.id] = b.doel;
+    st.doelen.bijgesteld.push(sleutel);
+  }
   if (!Array.isArray(st.taken)) st.taken = [];
   if (!st.dagen || typeof st.dagen !== 'object') st.dagen = {};
   if (!Array.isArray(st.bewaard)) st.bewaard = [];
@@ -2272,9 +2312,20 @@ function telWeek(maandag, gewoonte) {
   return n;
 }
 
-function doelVan(gewoonte) {
-  const v = st.doelen[gewoonte.id];
-  return Number.isFinite(v) ? v : STANDAARD_DOELEN[gewoonte.id];
+/* Het weekdoel van een gewoonte in de week van `maandag` (zonder: deze week).
+   Training heeft vanaf het weekritme een eigen sleutel, zodat de weken
+   daarvoor met hun vijf blijven staan en Gerts bewaarde 5 niet hoeft te
+   worden omgezet. Pas je het doel aan in Instellingen, dan geldt dat voor de
+   periode waar je nu in zit. */
+function doelSleutel(gewoonte, maandag) {
+  const week = maandag || maandagVan(vandaag());
+  return gewoonte.id === 'training' && week >= WEEKRITME.vanaf ? 'trainingRitme' : gewoonte.id;
+}
+
+function doelVan(gewoonte, maandag) {
+  const sleutel = doelSleutel(gewoonte, maandag);
+  const v = st.doelen[sleutel];
+  return Number.isFinite(v) ? v : STANDAARD_DOELEN[sleutel];
 }
 
 /* ---------- taken ---------- */
@@ -2440,10 +2491,12 @@ function bewaarWissel(it) {
    nieuwe maand pakt. Elke maand een eigen confetti bij het halen, want
    `vierAls()` onthoudt hem per begindatum.
 
+   Vanaf januari 2027 zes per week (`WEEKRITME`): januari is dan 27.
+
    Wil je hem ooit stoppen: laat `uitdagingLoopt()` false teruggeven, dan is
    het paneel er niet. */
 const UITDAGING = {
-  perWeek: 5,
+  get perWeek() { return trainingenPerWeek(this.van); },
   get van() { return vandaag().slice(0, 8) + '01'; },
   get tot() {
     const [jaar, maand] = vandaag().split('-').map(Number);
@@ -2531,19 +2584,22 @@ function tekenUitdaging() {
      het stukje dat ertoe doet: op een donderdag met twee gedaan is "nog drie in
      vier dagen" een plan, en "3 van 5" alleen een constatering. */
   const dagenOver = 7 - ((alsDatum(nu) - alsDatum(maandag)) / 86400000);
-  const tekort = UITDAGING.perWeek - dezeWeek;
+  /* Het doel van déze week, niet dat van de maand: de week van 28 december
+     2026 telt nog met vijf terwijl januari al met zes rekent. */
+  const weekDoel = doelVan(GEWOONTES.find(g => g.id === 'training'), maandag);
+  const tekort = weekDoel - dezeWeek;
   let week;
   /* Tot 1 december 2026 sloeg hij hier de week over waarin de challenge begon:
      op zondag 1 november zat die week voor zes zevende in oktober, toen er nog
      geen challenge was. Nu hij elke maand doorloopt, loopt het weekritme
      gewoon door over de maandgrens, net als bij de ringen op Op Rij. */
   if (tekort <= 0) {
-    week = 'Deze week binnen — ' + dezeWeek + ' van ' + UITDAGING.perWeek;
+    week = 'Deze week binnen — ' + dezeWeek + ' van ' + weekDoel;
   } else if (tekort > dagenOver) {
-    week = 'Deze week ' + dezeWeek + ' van ' + UITDAGING.perWeek +
-           ' · vijf haal je niet meer, maar ' + (dezeWeek + dagenOver) + ' wel';
+    week = 'Deze week ' + dezeWeek + ' van ' + weekDoel + ' · ' +
+           (TELWOORD[weekDoel] || weekDoel) + ' haal je niet meer, maar ' + (dezeWeek + dagenOver) + ' wel';
   } else {
-    week = 'Deze week ' + dezeWeek + ' van ' + UITDAGING.perWeek +
+    week = 'Deze week ' + dezeWeek + ' van ' + weekDoel +
            ' · nog ' + tekort + (tekort === 1 ? ' te gaan in ' : ' te gaan in ') +
            dagenOver + (dagenOver === 1 ? ' dag' : ' dagen');
   }
@@ -2555,7 +2611,7 @@ function tekenUitdaging() {
   vak.appendChild(el('div', { class: 'regel label' + (verschil < 0 ? ' achter' : ''),
                               tekst: op }));
 
-  return paneel(UITDAGING.naam, 'vijf per week', [vak]);
+  return paneel(UITDAGING.naam, TELWOORD[UITDAGING.perWeek] + ' per week', [vak]);
 }
 
 /* ---------- wegen en meten ---------- */
@@ -3862,7 +3918,7 @@ function ringBlok(nu, d) {
 
   for (const g of GEWOONTES) {
     const gedaan = gedaanOp(nu, g);
-    ring(g.id, g.kort || g.naam, gedaan, telWeek(maandag, g), doelVan(g), () => {
+    ring(g.id, g.kort || g.naam, gedaan, telWeek(maandag, g), doelVan(g, maandag), () => {
       if (g.uitTraining) { ui.tab = 'training'; tekenAlles(); window.scrollTo(0, 0); return; }
       const r = dag(nu, true);
       if (g.uitEten) r.eten = r.eten === g.uitEten ? null : g.uitEten;
@@ -4408,7 +4464,7 @@ function standOp(datum, venster, eerste) {
   const per = {};
   let som = 0, n = 0;
   for (const g of GEWOONTES) {
-    const doel = doelVan(g), begin = eerste[g.id];
+    const doel = doelVan(g, maandagVan(datum)), begin = eerste[g.id];
     if (!doel || !begin || begin > datum) continue;
     const dagen = Math.min(venster, dagenTussen(begin, datum) + 1);
     let aantal = 0;
@@ -4675,7 +4731,6 @@ function tbGewoontes(begin, nu, eerste) {
 
   const rijen = [];
   for (const g of GEWOONTES) {
-    const doel = doelVan(g);
     const start = eerste[g.id];
     const staven = [];
     for (let i = 0; i < TB_WEKEN; i++) {
@@ -4684,6 +4739,7 @@ function tbGewoontes(begin, nu, eerste) {
          gewoonte nog niet mee. */
       if (maandag < eersteWeek || !start || maandag < maandagVan(start)) continue;
       const aantal = telWeek(maandag, g);
+      const doel = doelVan(g, maandag);
       const gehaald = doel > 0 && aantal >= doel;
       const h = aantal === 0 ? 2 : Math.max(4, Math.min(1, doel ? aantal / doel : 1) * (HOOG - 1));
       const klasse = aantal === 0 ? ' nul'
@@ -5111,7 +5167,8 @@ function tbVoornemen(v, nu, asBegin) {
 }
 
 /* De maandstippen: per maand een staafje, vol als je het maanddoel haalde
-   (vijf per week, omgerekend naar de lengte van de maand). Vanaf november
+   (vijf per week, vanaf januari 2027 zes, omgerekend naar de lengte van de
+   maand). Vanaf november
    2026, de eerste maand met stippen; Gert wilde die erbij. */
 function tbVoornemenMaanden(nu) {
   const g = GEWOONTES.find(x => x.id === 'training');
@@ -5123,7 +5180,7 @@ function tbVoornemenMaanden(nu) {
     const lengte = new Date(jaar, maand + 1, 0).getDate();
     const van = jaar + '-' + String(maand + 1).padStart(2, '0') + '-01';
     const tot = van.slice(0, 8) + String(lengte).padStart(2, '0');
-    const doel = Math.round(lengte * UITDAGING.perWeek / 7);
+    const doel = Math.round(lengte * trainingenPerWeek(van) / 7);
     let n = 0;
     for (let d = van; d <= tot && d <= nu; d = plusDagen(d, 1)) n += aantalOp(d, g);
     const loopt = van <= nu && nu <= tot;
@@ -5140,7 +5197,7 @@ function tbVoornemenMaanden(nu) {
   const status = volle.length ? 'Vol: ' + volle.join(', ') + '.' : 'Nog geen volle maand.';
   return el('div', { class: 'vn-doel' }, [
     el('div', { class: 'vn-kop' }, [el('span', { class: 'naam', tekst: 'Elke maand de stippen vol' }),
-      el('span', { class: 'stand', tekst: '5 per week' })]),
+      el('span', { class: 'stand', tekst: trainingenPerWeek(nu) + ' per week' })]),
     el('div', { class: 'vn-maanden' }, kolommen),
     el('div', { class: 'vn-status' + (volle.length ? ' voor' : ''), tekst: status }),
   ]);
@@ -5164,7 +5221,7 @@ function tbVoornemens(nu) {
    bij "Per gewoonte", en maakten het blad drie schermen lang. */
 function tbWeekRegel(maandag, isNu, lijst, afgevinkt) {
   const minGewoontes = GEWOONTES.filter(g => g.soort === 'min');
-  const gehaald = minGewoontes.filter(g => telWeek(maandag, g) >= doelVan(g)).length;
+  const gehaald = minGewoontes.filter(g => telWeek(maandag, g) >= doelVan(g, maandag)).length;
   const open = !!ui.tbWeekOpen[maandag];
   const knop = el('button', { type: 'button', class: 'klapregel tbweek' + (open ? ' open' : ''),
     'aria-expanded': String(open),
@@ -5219,7 +5276,7 @@ function tekenTerugblik() {
     const lijst = el('ul', { class: 'week' });
     for (const g of GEWOONTES) {
       const aantal = telWeek(maandag, g);
-      const dl = doelVan(g);
+      const dl = doelVan(g, maandag);
       const t = tellingTekst(aantal, dl, g.soort);
       lijst.appendChild(el('li', null, [
         el('div', { class: 'naam', tekst: g.naam }),
@@ -5292,7 +5349,7 @@ function tekenInstellingen() {
       if (!Number.isFinite(v)) v = STANDAARD_DOELEN[g.id];
       v = Math.max(0, Math.min(7, v));
       veld.value = String(v);
-      st.doelen[g.id] = v;
+      st.doelen[doelSleutel(g)] = v;
       bewaar();
       zeg('Aangepast');
     });
@@ -8431,6 +8488,12 @@ function tekenBriefing() {
    krachtdagen achter elkaar geeft te weinig herstel, en elke dag lopen is bij
    100 kg en 51 jaar vragen om een blessure. Je mag altijd afwijken — er wordt
    niets geblokkeerd, het is een voorstel.
+
+   Vanaf 1 januari 2027 een weekritme in plaats van om en om: 4 × kracht en
+   2 × lopen, zes per week (zie `WEEKRITME` en `voorstelUitRitme()`). Twee
+   krachtdagen achter elkaar mag dan wel, want A en B trainen andere spieren;
+   twee keer lopen achter elkaar stelt hij alleen voor als er niets anders
+   meer open staat, en dan met een waarschuwing erbij.
    =================================================================== */
 
 /* De training van die dag; zijn het er twee, dan de laatste. */
@@ -8471,6 +8534,7 @@ function voorstelVandaag() {
 
   const laatste = historie[0];
   if (laatste.datum === vandaag()) return null;   /* vandaag al gedaan */
+  if (vandaag() >= WEEKRITME.vanaf) return voorstelUitRitme(laatste);
 
   if (TRAINING[laatste.soort].soort === 'kracht') {
     return { id: 'lopen', reden: 'Gisteren kracht, dus vandaag lopen — om en om.' };
@@ -8481,9 +8545,46 @@ function voorstelVandaag() {
   return { id: volgende, reden: 'Na een loopdag weer kracht.' };
 }
 
+/* Het voorstel vanaf 1 januari 2027 (`WEEKRITME`): wat er deze week nog
+   open staat van 2 × A, 2 × B en 2 × lopen, in een volgorde die bij gisteren
+   past. Na A het bovenlichaam (B), na B lopen op frisse benen, na lopen of
+   een rustdag weer A. Zo komt de week uit op het voorbeeld dat Gert koos:
+   ma A, di B, wo rondje, do rust, vr A, za B, zo lange dag. Twee keer A
+   of twee keer lopen achter elkaar stelt hij alleen voor als er niets anders
+   meer open staat.
+   Het blijft een voorstel: afwijken mag altijd. */
+function voorstelUitRitme(laatste) {
+  const nu = vandaag();
+  const maandag = maandagVan(nu);
+  const gedaan = { a: 0, b: 0, lopen: 0 };
+  for (const datum of weekDagen(maandag)) {
+    for (const t of trainingenOp(datum)) if (t in gedaan) gedaan[t]++;
+  }
+  const nog = id => Math.max(0, WEEKRITME[id] - gedaan[id]);
+  const gisteren = laatste.datum === plusDagen(nu, -1) ? laatste.soort : null;
+  const volgorde = gisteren === 'a' ? ['b', 'lopen', 'a']
+                 : gisteren === 'b' ? ['lopen', 'a', 'b']
+                 : ['a', 'b', 'lopen'];
+  const totaal = nog('a') + nog('b') + nog('lopen');
+  if (!totaal) {
+    return { id: volgorde[0], reden: 'Je week is binnen: vier keer kracht en twee keer lopen. ' +
+                                     'Vandaag mag rust; train je toch, dan is dit de volgende.' };
+  }
+  const id = volgorde.find(x => nog(x) > 0);
+  const delen = [['a', 'Kracht A'], ['b', 'Kracht B'], ['lopen', 'lopen']]
+    .filter(([x]) => nog(x) > 0).map(([x, naam]) => nog(x) + ' × ' + naam);
+  const lijst = delen.length > 1 ? delen.slice(0, -1).join(', ') + ' en ' + delen[delen.length - 1] : delen[0];
+  let reden = 'Deze week nog ' + lijst + '.';
+  if (gisteren === 'a' && id === 'a') reden += ' Gisteren was het ook A; morgen kan ook.';
+  if (gisteren === 'lopen' && id === 'lopen') reden += ' Gisteren liep je ook; met een dag ertussen zijn je pezen blijer.';
+  const dagenOver = 7 - dagenTussen(maandag, nu);
+  if (totaal > dagenOver) reden += ' Dat zijn er meer dan dagen, dus vandaag kracht én lopen kan.';
+  return { id, reden };
+}
+
 function trainingDezeWeek() {
   const g = GEWOONTES.find(x => x.id === 'training');
-  return { gedaan: telWeek(maandagVan(vandaag()), g), doel: doelVan(g) };
+  return { gedaan: telWeek(maandagVan(vandaag()), g), doel: doelVan(g, maandagVan(vandaag())) };
 }
 
 function zetTraining(id) {
@@ -8524,8 +8625,10 @@ function zetTraining(id) {
   if (!aan) return;
   const maandag = maandagVan(vandaag());
   const week = telWeek(maandag, GEWOONTES.find(g => g.id === 'training'));
-  if (week >= (st.doelen.training || 5)) {
-    vierAls('week-' + maandag, 'Vijf deze week — binnen!');
+  const weekDoel = doelVan(GEWOONTES.find(g => g.id === 'training'), maandag);
+  if (week >= weekDoel) {
+    const woord = TELWOORD[weekDoel] || String(weekDoel);
+    vierAls('week-' + maandag, woord[0].toUpperCase() + woord.slice(1) + ' deze week — binnen!');
   }
   if (uitdagingLoopt() && uitdagingGedaan() >= UITDAGING.doel) {
     vierAls('uitdaging-' + UITDAGING.van, UITDAGING.naam + ' gehaald. Alle ' +
@@ -8642,6 +8745,8 @@ function setWaarde(id, naam, schema, i, vorige) {
    dan blijft het gewicht staan. Wat je vandaag zelf in een set zet, wint
    altijd (setWaarde), dus een stap terug kost één tik.
 
+   Vanaf 1 januari 2027 hoogstens één stap per week (zie `opbouwNa()`).
+
    Het gewicht in `TRAINING` blijft de ondergrens, net als bij de rest. Het
    is daarmee ook het startpunt: wat er de vorige keer lager lag, telt niet. */
 const OPBOUW = {
@@ -8651,6 +8756,11 @@ const OPBOUW = {
 function opbouwNa(naam, schema, vorige, kg) {
   const regel = OPBOUW[naam];
   if (!regel || !vorige) return kg;
+  /* Vanaf het weekritme (1 januari 2027) komt dag A twee keer per week, en
+     dan zou de deadlift er elke week 20 kg bij krijgen. Daarom één stap per
+     week: was de vorige keer in deze zelfde week, dan blijft het gewicht
+     staan. De eerste A van de week gaat omhoog, de tweede herhaalt het. */
+  if (vandaag() >= WEEKRITME.vanaf && maandagVan(vorige.datum) === maandagVan(vandaag())) return kg;
   const gedaan = vorige.lijst.filter(s => s && s.op && Number.isFinite(s.kg));
   if (!gedaan.length) return kg;
   const zwaarst = Math.max(...gedaan.map(s => s.kg));
