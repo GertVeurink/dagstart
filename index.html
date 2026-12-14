@@ -8349,11 +8349,14 @@ function tekenBriefing() {
       const inhoud = document.createElement('div');
       inhoud.className = 'inhoud';
 
-      /* Een blok met tabbladen (b.tabs, sinds 14 december 2026 alleen
-         Politiek). Een bericht zonder `tab` hoort bij het eerste tabblad, en
-         de volgpunten ook: zo tekent een briefing van vóór die dag, zonder
-         tabbladen, precies zoals altijd. */
+      /* Een blok met tabbladen (b.tabs, sinds 14 december 2026: Politiek, en
+         AI met "AI in het nieuws" en "AI-keten"). Een bericht zonder `tab`
+         hoort bij het eerste tabblad, en de volgpunten ook: zo tekent een
+         briefing van vóór die dag, zonder tabbladen, precies zoals altijd.
+         `b.ketentab` is het tabblad dat de AI-keten tekent in plaats van
+         berichten; het getal erop is het aantal verschuivingen. */
       const tabs = Array.isArray(b.tabs) && b.tabs.length > 1 ? b.tabs : null;
+      const ketenTab = tabs && b.keten && tabs.includes(b.ketentab) ? b.ketentab : null;
       const tabVan = (it) => it.tab || (tabs ? tabs[0] : null);
       const actief = tabs ? (tabs.includes(ui.blokTab[b.id]) ? ui.blokTab[b.id] : tabs[0]) : null;
       const eersteTab = !tabs || actief === tabs[0];
@@ -8370,7 +8373,8 @@ function tekenBriefing() {
           k.setAttribute('role', 'tab');
           k.setAttribute('aria-pressed', t === actief ? 'true' : 'false');
           k.setAttribute('aria-selected', t === actief ? 'true' : 'false');
-          const n = b.items.filter((it) => tabVan(it) === t).length;
+          const n = t === ketenTab ? (b.keten.verschuivingen || 0)
+                                   : b.items.filter((it) => tabVan(it) === t).length;
           k.textContent = t;
           if (n) {
             const a = document.createElement('span');
@@ -8385,7 +8389,9 @@ function tekenBriefing() {
           rij.append(k);
         }
         inhoud.append(rij);
-        if (!items.length && !(eersteTab && b.volg)) {
+        if (actief === ketenTab) {
+          inhoud.append(tekenKeten(b.keten));
+        } else if (!items.length && !(eersteTab && b.volg)) {
           const leeg = document.createElement('div');
           leeg.className = 'tableeg';
           leeg.textContent = (b.leeg && b.leeg[actief]) || 'Hier staat vandaag niets.';
