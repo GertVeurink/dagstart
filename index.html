@@ -905,7 +905,10 @@
     line-height: 1.3; color: rgba(255,255,255,.92); display: flex; gap: 10px; }
   .omslag-koppen li i { font-style: normal; font-family: var(--serif); color: var(--koplicht, #ffd99a); }
   .omslag-knoppen { display: flex; gap: 8px; margin-top: 12px; }
-  .omslag-knoppen button { flex: 1; font: inherit; font-size: 15px; font-weight: 600; padding: 12px 10px;
+  /* Smalle zijkanten en op één regel: "Gisteren aan tafel" moet ook op een
+     telefoon van 375 breed naast "Naar het overzicht" passen. */
+  .omslag-knoppen button { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font: inherit; font-size: 15px; font-weight: 600; padding: 12px 6px;
     border-radius: 14px; cursor: pointer; border: 1px solid rgba(255,255,255,.28);
     background: rgba(255,255,255,.12); color: #fff;
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
@@ -6512,8 +6515,14 @@ function startOmslag() {
 }
 
 /* De coverkoppen: de eerste draad van de duiding groot, de volgende twee
-   klein met een lijntje ertussen, en twee knoppen. Lees opent de verhalen;
-   Luister gaat naar de briefing en zet de opname aan. */
+   klein met een lijntje ertussen, en twee knoppen. Een tik op de koppen opent
+   de verhalen (de duiding).
+
+   De knoppen sinds 14 december 2026, op Gerts wens. Eerst stond hier "Lees de
+   briefing", maar die deed precies hetzelfde als een tik op de koppen. Nu gaat
+   "Naar het overzicht" meteen naar de blokken, voor als je snel naar Natuur of
+   het AI-nieuws wilt zonder eerst de duiding. En "Luister" heet "Gisteren aan
+   tafel", want dat is sinds de ochtendopname eruit is wat je hoort. */
 function omslagKoppen() {
   if (!briefing) {
     return el('div', { class: 'omslag-koppen' }, [
@@ -6529,19 +6538,26 @@ function omslagKoppen() {
                  st.bewaard.length ? st.bewaard.length + ' bewaard' : ''].filter(Boolean).join(' \u00b7 ');
   const draden = (briefing.duiding || []).filter(dr => dr && dr.titel).slice(0, 3);
 
-  const lees = el('button', { type: 'button', class: 'lees', tekst: 'Lees de briefing' });
+  const lees = el('button', { type: 'button', class: 'lees', tekst: 'Naar het overzicht' });
+  lees.addEventListener('click', (e) => {
+    e.stopPropagation();
+    naarOverzicht();
+  });
   const knoppen = el('div', { class: 'omslag-knoppen' }, [lees]);
-  /* Sinds 14 december 2026 is er geen ochtendopname meer; dan speelt Luister
-     Gisteren aan tafel (de eerste speler in de briefing). */
-  if (briefing.audio || (briefing.tafel && briefing.tafel.audio)) {
-    const luister = el('button', { type: 'button', tekst: '\u25b6\ufe0e Luister' });
+  /* Is er (toch weer) een ochtendopname en geen podcast, dan heet de knop
+     gewoon Luister en speelt hij die. */
+  const tafel = briefing.tafel && briefing.tafel.audio;
+  if (tafel || briefing.audio) {
+    const luister = el('button', { type: 'button',
+      tekst: '\u25b6\ufe0e ' + (tafel ? 'Gisteren aan tafel' : 'Luister') });
     luister.addEventListener('click', (e) => {
       e.stopPropagation();
       ui.tab = 'briefing';
       tekenAlles();
       window.scrollTo(0, 0);
       /* Nog binnen dezelfde tik, anders weigert de iPhone het afspelen. */
-      const knop = document.querySelector('#tab-briefing .speler .afspelen');
+      const knop = document.querySelector(tafel ? '#tab-briefing .speler.tafel .afspelen'
+                                                : '#tab-briefing .speler .afspelen');
       if (knop) knop.click();
     });
     knoppen.appendChild(luister);
@@ -7254,6 +7270,22 @@ function sluitVerhalen() {
 }
 
 /* Naar het leesscherm, met de draad van dit verhaal opengeklapt. */
+/* Van de omslag meteen naar de blokken van de briefing, voorbij de speler en
+   "Eerst dit". Bewaard telt mee: dat is ook een blok. Wat erboven staat blijft
+   er gewoon, je scrolt er zo naartoe. */
+function naarOverzicht() {
+  ui.tab = 'briefing';
+  tekenAlles();
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => {
+    const blok = document.querySelector('#tab-briefing section.blok');
+    if (!blok) return;
+    const kop = parseFloat(getComputedStyle(document.documentElement)
+                           .getPropertyValue('--kopbalk')) || 56;
+    window.scrollTo(0, Math.max(0, blok.getBoundingClientRect().top + window.scrollY - kop - 10));
+  });
+}
+
 function naarLeesscherm() {
   const nr = verhaal ? verhaal.nr : 0;
   const draden = verhaal ? verhaal.draden : [];
