@@ -6518,7 +6518,9 @@ function omslagKoppen() {
 
   const lees = el('button', { type: 'button', class: 'lees', tekst: 'Lees de briefing' });
   const knoppen = el('div', { class: 'omslag-knoppen' }, [lees]);
-  if (briefing.audio) {
+  /* Sinds 14 december 2026 is er geen ochtendopname meer; dan speelt Luister
+     Gisteren aan tafel (de eerste speler in de briefing). */
+  if (briefing.audio || (briefing.tafel && briefing.tafel.audio)) {
     const luister = el('button', { type: 'button', tekst: '\u25b6\ufe0e Luister' });
     luister.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -7140,6 +7142,7 @@ function startBriefing() {
   const onder = [briefingDatumTekst() + (tijd && briefing.datum === vandaag() ? ', ' + tijd : '')];
   if (nieuw) onder.push(nieuw + ' nieuw');
   if (briefing.audio) onder.push('ingesproken');
+  else if (briefing.tafel && briefing.tafel.audio) onder.push('met podcast');
   /* Zodat je van het startscherm af ziet dat je iets hebt weggezet; het
      staat bovenaan de briefing en die opent deze kaart. */
   if (st.bewaard.length) onder.push(st.bewaard.length + ' bewaard');
@@ -8530,8 +8533,6 @@ function tekenBriefing() {
          rapport.audio_herkomst === 'vangnet' ? 'je Mac, tekst van het sjabloon' :
          rapport.audio_herkomst === 'geplande taak' ? 'de geplande taak' : 'onbekend') +
         (rapport.audio_aangehaakt ? ', aangehaakt ' + rapport.audio_aangehaakt : ''));
-    } else {
-      stukken.push('nog geen opname');
     }
     let tekst = stukken.join(' · ');
     if (rapport.problemen && rapport.problemen.length) {
