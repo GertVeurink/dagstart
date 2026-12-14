@@ -1169,6 +1169,18 @@
     border-radius: var(--radius); box-shadow: var(--shadow);
   }
   .speler .label { font-size: 13.5px; color: var(--ink-2); margin-bottom: 8px; }
+  /* Gisteren aan tafel: zelfde speler, andere kleur aan de rand, zodat je in
+     één oogopslag ziet welke van de twee het nieuws is. */
+  .speler.tafel { border-left-color: var(--leisteen); }
+  .speler.tafel .kop { margin-bottom: 4px; }
+  .speler.tafel button.afspelen { background: var(--leisteen); }
+  .tafel-onderwerpen { font-size: 13px; color: var(--ink-2); margin-top: 6px; line-height: 1.35; }
+  .tafel-bronnen { margin-top: 4px; font-size: 13px; color: var(--ink-3); }
+  .tafel-bronnen summary { cursor: pointer; padding: 2px 0; }
+  .tafel-bronnen ul { margin: 4px 0 2px; padding: 0; list-style: none; }
+  .tafel-bronnen li { display: flex; gap: 8px; padding: 2px 0; }
+  .tafel-bronnen .op { flex: none; min-width: 34px; font-variant-numeric: tabular-nums; }
+  .tafel-bronnen a { color: var(--ink-2); }
 
   /* Eigen audiospeler. De browser levert er zelf een, maar die is knalwit en
      staat boven aan het scherm dat je elke ochtend als eerste ziet — in een app
@@ -7393,8 +7405,8 @@ function klokje(seconden) {
   return m + ':' + String(s).padStart(2, '0');
 }
 
-function maakSpeler(bron) {
-  const sp = el('div', { class: 'speler', role: 'group', 'aria-label': 'Ingesproken briefing' });
+function maakSpeler(bron, naam) {
+  const sp = el('div', { class: 'speler', role: 'group', 'aria-label': naam || 'Ingesproken briefing' });
   sp.innerHTML =
     '<div class="bediening">' +
       '<button class="knop terug" type="button" title="15 seconden terug" ' +
@@ -7447,7 +7459,12 @@ function maakSpeler(bron) {
   zetSnelheid();
   snelheid.onclick = () => { keuze = (keuze + 1) % SNELHEDEN.length; zetSnelheid(); };
 
-  geluid.onplay = () => { knop.innerHTML = STREPEN; knop.setAttribute('aria-label', 'Pauzeren'); };
+  geluid.onplay = () => {
+    knop.innerHTML = STREPEN; knop.setAttribute('aria-label', 'Pauzeren');
+    /* Sinds er twee spelers staan (de opname en Gisteren aan tafel): de ene
+       zet de andere stil, anders praten Tijs en Tijs door elkaar heen. */
+    document.querySelectorAll('audio').forEach(a => { if (a !== geluid) a.pause(); });
+  };
   geluid.onpause = () => { knop.innerHTML = DRIEHOEK; knop.setAttribute('aria-label', 'Afspelen'); };
   geluid.onended = () => { knop.innerHTML = DRIEHOEK; balk.value = 0; };
   geluid.onloadedmetadata = () => { duur.textContent = '/ ' + klokje(geluid.duration); };
@@ -7467,6 +7484,39 @@ function maakSpeler(bron) {
     if (geluid.duration) geluid.currentTime = balk.value / 1000 * geluid.duration;
     slepen = false;
   };
+  return sp;
+}
+
+/* Gisteren aan tafel (sinds 14 december 2026): de podcast uit de talkshows
+   van gisteren, gemaakt door bron/talkshows.py. Dezelfde speler als de
+   opname, met erboven wat erin zit en eronder de bronnen. Kleiner dan de
+   briefing en eronder, want de briefing is de hoofdzaak. */
+function maakTafel(tafel) {
+  const sp = maakSpeler(dataAdres(tafel.audio), 'Gisteren aan tafel');
+  sp.classList.add('tafel');
+  const minuten = tafel.duur_s ? Math.max(1, Math.round(tafel.duur_s / 60)) + ' min' : '';
+  sp.prepend(el('div', { class: 'kop' }, [
+    el('span', { class: 'label', tekst: 'Gisteren aan tafel' }),
+    minuten ? el('span', { class: 'duur', tekst: minuten }) : null,
+  ]));
+  const onderwerpen = (tafel.onderwerpen || []).filter(Boolean);
+  if (onderwerpen.length) {
+    sp.append(el('div', { class: 'tafel-onderwerpen', tekst: onderwerpen.join(' \u00b7 ') }));
+  }
+  /* De bronnen staan er ook in de opname (Tijs noemt ze aan het eind), maar
+     hier kun je doorklikken naar het moment in de uitzending zelf. Alleen
+     https, en via textContent: de namen komen uit andermans archief. */
+  const bronnen = (tafel.bronnen || []).filter(b => b && /^https:\/\//.test(b.link || ''));
+  if (bronnen.length) {
+    const lijst = el('ul', {}, bronnen.map(b => el('li', {}, [
+      el('span', { class: 'op', tekst: b.op || '' }),
+      el('a', { href: b.link, target: '_blank', rel: 'noopener',
+                tekst: (b.programma || '') + (b.vanaf ? ', vanaf ' + b.vanaf : '') }),
+    ])));
+    sp.append(el('details', { class: 'tafel-bronnen' }, [
+      el('summary', { tekst: 'Bronnen' }), lijst,
+    ]));
+  }
   return sp;
 }
 
@@ -8135,6 +8185,7 @@ function tekenBriefing() {
   }
 
   if (toon.audio) stuk.append(maakSpeler(dataAdres(toon.audio)));
+  if (toon.tafel && toon.tafel.audio) stuk.append(maakTafel(toon.tafel));
 
   /* Duiding, boven de blokken en standaard open. Hij gaat júist over die
      blokken — hem ertussen zetten zou betekenen dat je hem pas leest nadat je
