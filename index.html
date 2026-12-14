@@ -233,6 +233,12 @@
   .stil span { font-size: 13.5px; color: var(--ink-3); }
   .schakel { padding: 7px 12px; border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 20px; cursor: pointer; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; flex: none; }
   .schakel[aria-pressed="true"] { background: var(--warm-zacht); border-color: var(--warm); color: var(--warm); }
+  /* Tabbladen binnen een blok (sinds 14 december 2026: Politiek, met Tweede
+     Kamer en Brussel). Dezelfde pil als .schakel, op een rij bovenaan. */
+  .bloktabs { display: flex; gap: 8px; padding: 12px 14px 6px; }
+  .bloktabs .schakel .aantal { margin-left: 6px; color: var(--ink-3); font-size: 12.5px; }
+  .bloktabs .schakel[aria-pressed="true"] .aantal { color: inherit; opacity: .8; }
+  .tableeg { padding: 8px 14px 14px; color: var(--ink-3); font-size: 14px; }
 
   /* --- weekvoortgang --- */
   .week { list-style: none; margin: 0; padding: 0; }
@@ -2398,6 +2404,7 @@ const ui = {
   setPas: null,         // de set waarvan je gewicht of aantal aan het bijstellen bent
   kopOpen: {},          // welke tussenkopjes binnen een blok open staan
   meerOpen: {},         // bij welke blokken ook de berichten na de eerste zes staan
+  blokTab: {},          // welk tabblad open staat in een blok met tabbladen (Politiek)
   draadOpen: {},        // welke draden onder Eerst dit opengeklapt staan
   bronnenOpen: {},      // bij welke draden alle bronnen zichtbaar zijn
   briefingDag: null,    // null = vandaag, anders een datum uit het archief
@@ -8336,6 +8343,50 @@ function tekenBriefing() {
       const inhoud = document.createElement('div');
       inhoud.className = 'inhoud';
 
+      /* Een blok met tabbladen (b.tabs, sinds 14 december 2026 alleen
+         Politiek). Een bericht zonder `tab` hoort bij het eerste tabblad, en
+         de volgpunten ook: zo tekent een briefing van vóór die dag, zonder
+         tabbladen, precies zoals altijd. */
+      const tabs = Array.isArray(b.tabs) && b.tabs.length > 1 ? b.tabs : null;
+      const tabVan = (it) => it.tab || (tabs ? tabs[0] : null);
+      const actief = tabs ? (tabs.includes(ui.blokTab[b.id]) ? ui.blokTab[b.id] : tabs[0]) : null;
+      const eersteTab = !tabs || actief === tabs[0];
+      const items = tabs ? b.items.filter((it) => tabVan(it) === actief) : b.items;
+      if (tabs) {
+        const rij = document.createElement('div');
+        rij.className = 'bloktabs';
+        rij.setAttribute('role', 'tablist');
+        for (const t of tabs) {
+          const k = document.createElement('button');
+          k.type = 'button';
+          k.className = 'schakel';
+          k.dataset.sleutel = 'tab:' + b.id + '|' + t;
+          k.setAttribute('role', 'tab');
+          k.setAttribute('aria-pressed', t === actief ? 'true' : 'false');
+          k.setAttribute('aria-selected', t === actief ? 'true' : 'false');
+          const n = b.items.filter((it) => tabVan(it) === t).length;
+          k.textContent = t;
+          if (n) {
+            const a = document.createElement('span');
+            a.className = 'aantal';
+            a.textContent = n;
+            k.append(a);
+          }
+          k.addEventListener('click', () => {
+            ui.blokTab[b.id] = t;
+            herteken(tekenBriefing, 'tab:' + b.id + '|' + t);
+          });
+          rij.append(k);
+        }
+        inhoud.append(rij);
+        if (!items.length && !(eersteTab && b.volg)) {
+          const leeg = document.createElement('div');
+          leeg.className = 'tableeg';
+          leeg.textContent = (b.leeg && b.leeg[actief]) || 'Hier staat vandaag niets.';
+          inhoud.append(leeg);
+        }
+      }
+
       if (b.id === 'weer' && b.weer) {
         const w = b.weer;
         const d = document.createElement('div');
@@ -8376,7 +8427,7 @@ function tekenBriefing() {
       if (b.id === 'keten' && b.keten) inhoud.append(tekenKeten(b.keten));
       /* Volgpunten bovenaan Internationaal en (sinds dezelfde dag) Tweede
          Kamer, waarvan het blok-id om historische redenen "bron" is. */
-      if (VOLGBLOKKEN.includes(b.id) && b.volg) {
+      if (VOLGBLOKKEN.includes(b.id) && b.volg && eersteTab) {
         inhoud.append(tekenKeten(b.volg, { leeg: 'Geen verschuivingen in de volgpunten.',
                                            sleutel: b.id + '|stand', advies: false }));
         /* Een kop tussen de volgpunten en het gewone nieuws, anders loopt het
@@ -8454,7 +8505,7 @@ function tekenBriefing() {
          net zo onleesbaar als zonder kopjes. Items zonder kopje — alle andere
          blokken — komen gewoon achter elkaar. */
       const groepen = [];
-      for (const it of b.items) {
+      for (const it of items) {
         const laatste = groepen[groepen.length - 1];
         if (laatste && laatste.kop === (it.kop || null)) laatste.items.push(it);
         else groepen.push({ kop: it.kop || null, items: [it] });
