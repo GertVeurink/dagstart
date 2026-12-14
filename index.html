@@ -1218,7 +1218,16 @@
   }
   .speler button.afspelen:hover { background: var(--accent-ink); color: var(--op-accent); }
   .speler button.afspelen svg { width: 20px; height: 20px; fill: currentColor; }
-  .speler button.terug svg { width: 17px; height: 17px; fill: currentColor; }
+  .speler button.terug svg, .speler button.vooruit svg { width: 17px; height: 17px; fill: currentColor; }
+  .speler button.vooruit svg { transform: scaleX(-1); }
+  /* Met de knop vooruit erbij paste de voortgangsbalk op een telefoon niet
+     meer naast de knoppen: hij kromp tot een stip. Op een smal scherm krijgt
+     hij daarom een eigen regel onder de knoppen. */
+  @media (max-width: 480px) {
+    .speler .bediening { flex-wrap: wrap; row-gap: 4px; }
+    .speler .bediening .tijd { margin-left: auto; }
+    .speler .bediening input.voortgang { order: 9; flex: 1 0 100%; }
+  }
   /* accent-color kleurt zowel het gevulde spoor als het knopje; dat scheelt een
      hoop eigen opmaak en houdt het toetsenbord- en sleepgedrag van de browser. */
   .speler input.voortgang {
@@ -7409,12 +7418,18 @@ function maakSpeler(bron, naam) {
   const sp = el('div', { class: 'speler', role: 'group', 'aria-label': naam || 'Ingesproken briefing' });
   sp.innerHTML =
     '<div class="bediening">' +
-      '<button class="knop terug" type="button" title="15 seconden terug" ' +
-        'aria-label="Vijftien seconden terug">' +
+      '<button class="knop terug" type="button" title="10 seconden terug" ' +
+        'aria-label="Tien seconden terug">' +
         '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>' +
       '</button>' +
       '<button class="knop afspelen" type="button" aria-label="Afspelen">' +
         '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>' +
+      '</button>' +
+      /* Sinds 14 december 2026 ook vooruit, op Gerts vraag, en allebei 10
+         seconden (terug was 15). Hetzelfde pijltje, gespiegeld. */
+      '<button class="knop vooruit" type="button" title="10 seconden vooruit" ' +
+        'aria-label="Tien seconden vooruit">' +
+        '<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>' +
       '</button>' +
       '<input class="voortgang" type="range" min="0" max="1000" value="0" step="1" ' +
         'aria-label="Positie in de opname">' +
@@ -7434,6 +7449,7 @@ function maakSpeler(bron, naam) {
 
   const knop = sp.querySelector('.afspelen');
   const terug = sp.querySelector('.terug');
+  const vooruit = sp.querySelector('.vooruit');
   const balk = sp.querySelector('.voortgang');
   const tijd = sp.querySelector('.tijd');
   const duur = sp.querySelector('.duur');
@@ -7444,7 +7460,11 @@ function maakSpeler(bron, naam) {
   let slepen = false;
 
   knop.onclick = () => { geluid.paused ? geluid.play() : geluid.pause(); };
-  terug.onclick = () => { geluid.currentTime = Math.max(0, geluid.currentTime - 15); };
+  terug.onclick = () => { geluid.currentTime = Math.max(0, geluid.currentTime - 10); };
+  vooruit.onclick = () => {
+    const eind = isFinite(geluid.duration) ? geluid.duration : Infinity;
+    geluid.currentTime = Math.min(eind, geluid.currentTime + 10);
+  };
 
   let keuze = 0;
   try {
