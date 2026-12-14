@@ -8392,6 +8392,10 @@ function tekenBriefing() {
       const tabVan = (it) => it.tab || (tabs ? tabs[0] : null);
       const actief = tabs ? (tabs.includes(ui.blokTab[b.id]) ? ui.blokTab[b.id] : tabs[0]) : null;
       const eersteTab = !tabs || actief === tabs[0];
+      /* De volgpunten van dit tabblad: `b.volg` bij het eerste, `b.volgtabs`
+         bij de andere (sinds 14 december 2026: Brussel, met eigen thema's). */
+      const volgHier = eersteTab ? b.volg
+        : (b.volgtabs && b.volgtabs[actief]) || null;
       const items = tabs ? b.items.filter((it) => tabVan(it) === actief) : b.items;
       if (tabs) {
         const rij = document.createElement('div');
@@ -8423,7 +8427,7 @@ function tekenBriefing() {
         inhoud.append(rij);
         if (actief === ketenTab) {
           inhoud.append(tekenKeten(b.keten));
-        } else if (!items.length && !(eersteTab && b.volg)) {
+        } else if (!items.length && !volgHier) {
           const leeg = document.createElement('div');
           leeg.className = 'tableeg';
           leeg.textContent = (b.leeg && b.leeg[actief]) || 'Hier staat vandaag niets.';
@@ -8471,15 +8475,19 @@ function tekenBriefing() {
       if (b.id === 'keten' && b.keten) inhoud.append(tekenKeten(b.keten));
       /* Volgpunten bovenaan Internationaal en (sinds dezelfde dag) Tweede
          Kamer, waarvan het blok-id om historische redenen "bron" is. */
-      if (VOLGBLOKKEN.includes(b.id) && b.volg && eersteTab) {
-        inhoud.append(tekenKeten(b.volg, { leeg: 'Geen verschuivingen in de volgpunten.',
-                                           sleutel: b.id + '|stand', advies: false }));
+      if (VOLGBLOKKEN.includes(b.id) && volgHier) {
+        inhoud.append(tekenKeten(volgHier, { leeg: 'Geen verschuivingen in de volgpunten.',
+                                             sleutel: b.id + (eersteTab ? '' : '|' + actief) + '|stand',
+                                             advies: false }));
         /* Een kop tussen de volgpunten en het gewone nieuws, anders loopt het
-           één in het ander over. */
-        const kop = document.createElement('div');
-        kop.className = 'ketenkop';
-        kop.textContent = b.id === 'bron' ? 'Verder in de Kamer' : 'Verder in het nieuws';
-        inhoud.append(kop);
+           één in het ander over. Niet als er onder de volgpunten niets staat. */
+        if (items.length) {
+          const kop = document.createElement('div');
+          kop.className = 'ketenkop';
+          kop.textContent = b.id !== 'bron' ? 'Verder in het nieuws'
+            : eersteTab ? 'Verder in de Kamer' : 'Verder in ' + actief;
+          inhoud.append(kop);
+        }
       }
 
       /* Eén bericht als element. Apart, omdat de items nu op twee plekken
