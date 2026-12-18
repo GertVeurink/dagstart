@@ -7688,12 +7688,18 @@ function nieuweZin(zinnen, titel, streng) {
  * tekening, met eigen woorden voor de stille dag (`opties.leeg`), een eigen
  * uitklapsleutel, en zonder de zin over beleggingsadvies. */
 /* De blokken met volgpunten bovenaan: Internationaal en Tweede Kamer (id
-   "bron") sinds 5 december 2026, Nationaal sinds 7 december. */
+   "bron") sinds 5 december 2026, Nationaal sinds 7 december. Internationaal
+   heeft sinds 18 december 2026 ook een tweede tabblad, de Opsporingsradar
+   (b.volgtabs), en Politiek het tabblad Brussel. */
 const VOLGBLOKKEN = ['nationaal', 'internationaal', 'bron'];
 
 function tekenKeten(k, opties) {
   const o = Object.assign({ leeg: 'Geen verschuivingen in de AI-keten.',
                             sleutel: 'keten|stand', advies: true }, opties || {});
+  /* De Opsporingsradar (18 december 2026) weegt één keer per week en brengt
+     zijn eigen teksten mee: `leeg` voor een stille week en `voet` voor de
+     regel onderaan ("Bijgewerkt op maandag 21 december…"). */
+  if (k.leeg) o.leeg = k.leeg;
   const vak = document.createElement('div');
   const maak = (tag, klasse, tekst) => {
     const e = document.createElement(tag);
@@ -7764,7 +7770,9 @@ function tekenKeten(k, opties) {
     vak.append(maak('div', 'ketenkop', k.koersen.vrijdag ? 'Koersen deze week' : 'Koersen'));
     for (const r of koers) vak.append(maak('div', 'ketenrij', r));
   }
-  if (k.nagekeken === false) {
+  if (k.voet) {
+    vak.append(maak('div', 'ketenvoet', k.voet));
+  } else if (k.nagekeken === false) {
     vak.append(maak('div', 'ketenvoet',
       'Vandaag niet nagekeken: dit is de stand van de vorige keer.'));
   } else if (k.geschreven) {
@@ -8410,8 +8418,12 @@ function tekenBriefing() {
           k.setAttribute('role', 'tab');
           k.setAttribute('aria-pressed', t === actief ? 'true' : 'false');
           k.setAttribute('aria-selected', t === actief ? 'true' : 'false');
+          /* Een tabblad zonder berichten maar met eigen volgpunten (de
+             Opsporingsradar) telt zijn vondsten van deze week. */
+          const vt = t !== tabs[0] && b.volgtabs && b.volgtabs[t];
+          const berichten = b.items.filter((it) => tabVan(it) === t).length;
           const n = t === ketenTab ? (b.keten.verschuivingen || 0)
-                                   : b.items.filter((it) => tabVan(it) === t).length;
+                  : !berichten && vt ? (vt.verschuivingen || 0) : berichten;
           k.textContent = t;
           if (n) {
             const a = document.createElement('span');
