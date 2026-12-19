@@ -1297,6 +1297,19 @@
   .weerkaart { padding: 13px 14px; }
   /* De omslag is het enige in dit blok dat je echt moet zien: morgen is meestal
      als vandaag, een weersomslag niet. */
+  .plekkaart { margin-bottom: 10px; }
+  .plekkaart .meta { color: var(--ink-3); font-size: 13px; margin-top: 4px; }
+  .plekkaart .plekonder { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--lijn, rgba(127,127,127,.25));
+                          font-weight: 600; font-size: 14px; }
+  .luchtrij.plek { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .plekkaart .plekkop { font-weight: 600; font-size: 14px; }
+  .plekkaart.klein { padding: 10px 14px; display: flex; gap: 10px; align-items: center;
+                     justify-content: space-between; flex-wrap: wrap; }
+  .plekkaart .plekknop { background: none; border: 0; padding: 0; font: inherit; color: var(--accent, #2d6b2d);
+                         text-decoration: underline; cursor: pointer; }
+  .plekkaart .plekaan { font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 12px; border-radius: 16px;
+                        border: 1px solid var(--accent, #2d6b2d); background: none; color: var(--accent, #2d6b2d);
+                        cursor: pointer; white-space: nowrap; }
   .weerkaart .omslag { font-weight: 600; color: var(--accent, #7a9a6d); margin-top: 10px; }
   .weerkaart .vooruit { color: var(--ink-3); font-size: 13.5px; }
   .weerkaart .groot { font-size: 25px; font-family: var(--serif); }
@@ -6406,6 +6419,15 @@ function luchtSoort() {
     else if (/sneeuw/i.test(tekst) || (dagdeel === 'ochtend' && min <= -1)) weer = 'vorst';
     else if (w.zonkans >= 55) weer = 'helder';
   }
+  /* Op reis het weer van je plek, niet de regen in Dalfsen boven een
+     zonnige foto van daar. */
+  if (plekWeg() && plek.weer.code != null) {
+    const c = plek.weer.code;
+    weer = c === 45 || c === 48 ? 'mist'
+      : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'vorst'
+      : c >= 51 ? 'regen'
+      : c <= 1 ? 'helder' : 'bewolkt';
+  }
   let seizoen = seizoenVan(vandaag());
   if (hand) { if (hand[1]) seizoen = hand[1]; dagdeel = hand[2]; if (LUCHT_WEER.includes(hand[3])) weer = hand[3]; }
   return { dagdeel, weer, seizoen };
@@ -6746,7 +6768,7 @@ function luchtFilm(naam, later) {
    Geen verzoek dus, en het werkt ook als de briefing oud is. */
 const ZON_PUNT = { lat: 52.5108, lon: 6.2544 };    // dezelfde plek als DALFSEN_PUNT in ophalen.py
 function zonTijden(datum) {
-  const rad = Math.PI / 180, { lat, lon } = ZON_PUNT;
+  const rad = Math.PI / 180, { lat, lon } = plekWeg() ? plek : ZON_PUNT;   // op reis: de zon daar
   const n = Math.round(new Date(datum + 'T12:00:00Z').getTime() / 86400000 + 2440587.5 - 2451545.0 + 0.0008);
   const jster = n - lon / 360;
   const M = (357.5291 + 0.98560028 * jster) % 360;
@@ -6993,13 +7015,244 @@ function zetLuchtkleur() {
 function kopMini() {
   const w = briefing && briefing.datum === vandaag() &&
     ((briefing.blokken || []).find(b => b.id === 'weer') || {}).weer;
-  const graden = w && w.nu != null ? ' · ' + Math.round(w.nu) + '°' : '';
+  const nu = plekWeg() ? plek.weer.nu : w && w.nu != null ? Math.round(w.nu) : null;
+  const graden = nu != null ? ' · ' + nu + '°' : '';
   return korteDatum(vandaag()) + graden;
+}
+
+/* ---------- Het weer op je eigen plek (19 december 2026) ----------
+   Gerts wens, op reis: "het weer vandaag en morgen vanaf mijn locatie, en
+   wanneer nodig de tijd". De briefing kan dat niet: die maakt de Mac thuis,
+   en die weet niet waar de telefoon is. Dus vraagt de app het zelf.
+
+   - Aanzetten gaat met een knop (in het blok Weer). De telefoon vraagt dan
+     één keer om toestemming. Daarna haalt de app het vanzelf op bij het
+     openen, hoogstens eens per half uur.
+   - Alleen als je meer dan `PLEK_VER_WEG` km van Dalfsen bent, neemt het weer
+     van je plek de plaats in van dat van Dalfsen op het startscherm. Thuis
+     verandert er niets, en schakelt het zichzelf weer uit (`aan: false`),
+     zodat de telefoon niet elke ochtend om je plek blijft vragen.
+   - De tijd staat er alleen bij als die op je plek anders is dan in
+     Nederland, met de Nederlandse tijd ernaast (dan weet je ook wanneer de
+     briefing thuis gemaakt wordt).
+   - Bronnen, allebei open en zonder sleutel: Open-Meteo voor het weer (die
+     geeft ook de tijdzone van de plek) en BigDataCloud voor de naam van de
+     plaats. De plek gaat er afgerond op twee decimalen heen (ruwweg een
+     kilometer), en staat alleen op dit toestel (`dagstart.plek`), los van
+     `oprij.v1` en niet in de reservekopie. Nooit in de briefing. */
+const PLEK = 'dagstart.plek';
+const PLEK_VERS = 30 * 60e3;          // hoe lang een opgehaald weer goed blijft
+const PLEK_GELDIG = 18 * 3600e3;      // daarna tonen we het niet meer als "nu"
+const PLEK_VER_WEG = 40;              // km van Dalfsen; dichterbij is het weer van Dalfsen goed genoeg
+const THUISZONE = 'Europe/Amsterdam';
+const WEERCODES = {
+  0: 'onbewolkt', 1: 'overwegend zonnig', 2: 'halfbewolkt', 3: 'bewolkt',
+  45: 'mistig', 48: 'mistig met aanvriezende mist',
+  51: 'lichte motregen', 53: 'motregen', 55: 'dichte motregen', 56: 'lichte ijzel', 57: 'ijzel',
+  61: 'lichte regen', 63: 'regen', 65: 'zware regen', 66: 'lichte ijzelregen', 67: 'ijzelregen',
+  71: 'lichte sneeuwval', 73: 'sneeuw', 75: 'zware sneeuwval', 77: 'sneeuwkorrels',
+  80: 'enkele buien', 81: 'buien', 82: 'zware buien', 85: 'lichte sneeuwbuien', 86: 'sneeuwbuien',
+  95: 'onweer', 96: 'onweer met hagel', 99: 'zwaar onweer met hagel',
+};
+let plek = (() => { try { return JSON.parse(localStorage.getItem(PLEK)) || null; } catch { return null; } })();
+let plekBezig = false;
+let plekFout = '';
+
+function bewaarPlek() {
+  try { localStorage.setItem(PLEK, JSON.stringify(plek)); } catch {}
+}
+
+/* Afstand over de aardbol in kilometers (haversine). */
+function afstandKm(a, b) {
+  const r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/* Ben je ver genoeg van huis, en is wat we weten vers genoeg om te tonen? */
+function plekWeg() {
+  return !!(plek && plek.aan && plek.weer && plek.lat != null &&
+    Date.now() - plek.weer.op < PLEK_GELDIG && afstandKm(plek, ZON_PUNT) > PLEK_VER_WEG);
+}
+
+/* "10:42", in een bepaalde tijdzone. */
+function klokIn(zone) {
+  try {
+    return new Intl.DateTimeFormat('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date());
+  } catch { return ''; }
+}
+
+/* De tijd op je plek en thuis, maar alleen als die verschillen. */
+function plekTijd() {
+  if (!plek || !plek.zone) return '';
+  const daar = klokIn(plek.zone), thuis = klokIn(THUISZONE);
+  if (!daar || !thuis || daar === thuis) return '';
+  return daar + ' daar · ' + thuis + ' in Nederland';
+}
+
+/* De dagen van de verwachting, op de datum van de plek zelf (niet die van de
+   telefoon: die kan nog op Nederlandse tijd staan). */
+function plekDag(n) {
+  if (!plek || !plek.weer) return null;
+  let datum = vandaag();
+  try {
+    datum = new Intl.DateTimeFormat('en-CA', { timeZone: plek.zone || THUISZONE }).format(new Date());
+  } catch {}
+  const i = plek.weer.dagen.findIndex(d => d.datum === datum);
+  return i < 0 ? null : plek.weer.dagen[i + n] || null;
+}
+
+function plekRegel(d, voor) {
+  if (!d || d.min == null || d.max == null) return '';
+  return (voor ? voor + ' ' : '') + d.min + ' tot ' + d.max + '°' +
+    (d.regen != null ? (d.regen < 10 ? ' · droog' : ' · ' + d.regen + '% regen') : '');
+}
+
+/* Ophalen. `gevraagd`: Gert tikte op de knop. Zonder tik alleen als het al
+   aan staat, en niet vaker dan eens per half uur. */
+async function plekVerversen(gevraagd) {
+  if (plekBezig || !('geolocation' in navigator)) return;
+  if (!gevraagd && !(plek && plek.aan)) return;
+  if (!gevraagd && plek.weer && Date.now() - plek.weer.op < PLEK_VERS) return;
+  plekBezig = true;
+  plekFout = '';
+  try {
+    const pos = await new Promise((ok, mis) => navigator.geolocation.getCurrentPosition(ok, mis,
+      { enableHighAccuracy: false, timeout: 20000, maximumAge: 20 * 60e3 }));
+    const lat = Math.round(pos.coords.latitude * 100) / 100;
+    const lon = Math.round(pos.coords.longitude * 100) / 100;
+    const thuis = afstandKm({ lat, lon }, ZON_PUNT) <= PLEK_VER_WEG;
+    /* Weer thuis: dan is Dalfsen goed genoeg en houdt het vragen op. Bij een
+       tik wel even ophalen, anders lijkt de knop niets te doen. */
+    if (thuis && !gevraagd) {
+      plek = Object.assign({}, plek, { aan: false, lat, lon });
+      bewaarPlek();
+      tekenAlles();
+      return;
+    }
+    const antwoord = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+      '&current=temperature_2m,weather_code' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=auto&forecast_days=3');
+    if (!antwoord.ok) throw new Error('weer ' + antwoord.status);
+    const j = await antwoord.json();   // gewoon JSON: dit komt niet uit de kluis
+    const dd = j.daily || {};
+    const weer = {
+      op: Date.now(),
+      nu: j.current && j.current.temperature_2m != null ? Math.round(j.current.temperature_2m) : null,
+      code: j.current ? j.current.weather_code : null,
+      dagen: (dd.time || []).map((datum, i) => ({
+        datum,
+        min: dd.temperature_2m_min[i] != null ? Math.round(dd.temperature_2m_min[i]) : null,
+        max: dd.temperature_2m_max[i] != null ? Math.round(dd.temperature_2m_max[i]) : null,
+        regen: dd.precipitation_probability_max[i],
+        code: dd.weather_code[i],
+      })),
+    };
+    /* De naam van de plaats. Alleen opnieuw vragen als je een eind verplaatst
+       bent; mislukt het, dan de stad uit de tijdzone ("Europe/Lisbon"). */
+    let naam = plek && plek.naam, land = plek && plek.land;
+    if (!naam || !plek.lat || afstandKm(plek, { lat, lon }) > 5) {
+      naam = ''; land = '';
+      try {
+        const g = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat +
+          '&longitude=' + lon + '&localityLanguage=nl').then(x => x.ok ? x.json() : {});
+        naam = g.city || g.locality || g.principalSubdivision || '';
+        land = g.countryName || '';
+      } catch {}
+      if (!naam && j.timezone) naam = j.timezone.split('/').pop().replace(/_/g, ' ');
+    }
+    plek = { aan: !thuis, lat, lon, naam, land, zone: j.timezone || '', weer };
+    bewaarPlek();
+  } catch (e) {
+    plekFout = e && e.code === 1 ? 'De telefoon geeft je plek niet door. Zet het aan in Instellingen, Privacy en beveiliging, Locatievoorzieningen, Safari-websites ("Bij gebruik van de app").'
+      : e && e.code ? 'Je plek is nu niet te bepalen. Probeer het zo nog eens.'
+      : 'Het weer op je plek is nu niet op te halen.';
+  } finally {
+    plekBezig = false;
+  }
+  tekenAlles();
+}
+
+/* De rij op het startscherm als je weg bent: de temperatuur van nu op je
+   plek, daaronder de plaats (met de tijd daar als die anders is), vandaag,
+   morgen en de tijd in Nederland. Onder elkaar in plaats van naast de
+   temperatuur, want naast de zonneboog is daar geen ruimte voor. */
+function plekWeerRij() {
+  const w = plek.weer;
+  const tijd = plekTijd();
+  const regels = [];
+  if (plek.naam || tijd) {
+    const voor = plek.naam ? '\uD83D\uDCCD ' + plek.naam + (tijd ? ' \u00b7 ' : '') : '';
+    regels.push(el('div', { class: tijd ? 'plekklok' : '', 'data-soort': 'daar', 'data-voor': voor,
+      tekst: voor + (tijd ? klokIn(plek.zone) : '') }));
+  }
+  const r0 = plekRegel(plekDag(0));
+  if (r0) regels.push(el('div', { tekst: r0 }));
+  const r1 = plekRegel(plekDag(1), 'morgen');
+  if (r1) regels.push(el('div', { tekst: r1, style: 'opacity:.8' }));
+  if (tijd) regels.push(el('div', { class: 'plekklok', 'data-soort': 'thuis', style: 'opacity:.8',
+    tekst: plekKlokTekst('thuis') }));
+  const graden = w.nu != null ? el('div', { class: 'luchtgraden', tekst: w.nu + '\u00b0' }) : null;
+  return el('div', { class: 'luchtrij plek' }, [graden, el('div', { class: 'luchtweer' }, regels)]);
+}
+
+function plekKlokTekst(soort, voor) {
+  if (!plek) return '';
+  if (soort === 'daar') return (voor || '') + klokIn(plek.zone);
+  if (soort === 'thuis') return klokIn(THUISZONE) + ' in Nederland';
+  return 'Daar is het ' + klokIn(plek.zone) + ', in Nederland ' + klokIn(THUISZONE);
+}
+
+/* De klokken lopen mee, zonder alles opnieuw te tekenen. */
+setInterval(() => {
+  for (const k of document.querySelectorAll('.plekklok')) k.textContent = plekKlokTekst(k.dataset.soort, k.dataset.voor);
+}, 30000);
+
+/* De kaart bovenaan het blok Weer: het weer op je plek, of de knop om het
+   aan te zetten. Thuis alleen de knop, klein. */
+function plekKaart() {
+  const kaart = el('div', { class: 'weerkaart plekkaart' });
+  if (plekWeg()) {
+    const w = plek.weer;
+    const v = plekDag(0), m = plekDag(1);
+    const oms = d => d && WEERCODES[d.code] ? WEERCODES[d.code] : '';
+    kaart.append(
+      el('div', { class: 'plekkop', tekst: '📍 ' + [plek.naam, plek.land].filter(Boolean).join(', ') }),
+      el('div', { class: 'groot', tekst: w.nu != null ? w.nu + '°' : '' }),
+    );
+    if (plekTijd()) kaart.append(el('div', { class: 'meta plekklok', 'data-soort': 'zin', tekst: plekKlokTekst('zin') }));
+    const dagzin = (wanneer, d) => el('p', {}, [el('b', { tekst: wanneer + ' ' }), document.createTextNode(
+      [oms(d), d.min + ' tot ' + d.max + ' graden', d.regen != null ? (d.regen < 10 ? 'droog' : d.regen + '% kans op regen') : '']
+        .filter(Boolean).join(', '))]);
+    if (v) kaart.append(dagzin('Vandaag', v));
+    if (m) kaart.append(dagzin('Morgen', m));
+    const sinds = Math.round((Date.now() - w.op) / 60e3);
+    kaart.append(el('div', { class: 'meta', tekst: 'Open-Meteo, ' + (sinds < 2 ? 'net' : sinds + ' minuten geleden') + ' opgehaald · ' }, [
+      el('button', { class: 'plekknop', tekst: 'ververs', onclick: () => plekVerversen(true) }),
+      document.createTextNode(' · '),
+      el('button', { class: 'plekknop', tekst: 'uit', onclick: () => { plek.aan = false; bewaarPlek(); tekenAlles(); } }),
+    ]));
+    kaart.append(el('div', { class: 'plekonder', tekst: 'Thuis in Dalfsen' }));
+  } else {
+    kaart.classList.add('klein');
+    const tekst = plekBezig ? 'Je plek wordt bepaald…'
+      : plek && plek.aan === false && plek.weer && plek.lat != null && afstandKm(plek, ZON_PUNT) <= PLEK_VER_WEG
+        ? 'Je bent in de buurt van Dalfsen; het weer hieronder geldt.'
+        : 'Op reis? Toon het weer van vandaag en morgen op je eigen plek.';
+    kaart.append(el('div', { class: 'meta', tekst }));
+    if (!plekBezig) kaart.append(el('button', { class: 'plekaan', tekst: '📍 Weer op mijn plek',
+      onclick: () => plekVerversen(true) }));
+  }
+  if (plekFout) kaart.append(el('div', { class: 'meta', style: 'color:var(--rood, #b4442c)', tekst: plekFout }));
+  return kaart;
 }
 
 /* De temperatuur groot, en ernaast in klein de dag, morgen en de bak. Wat
    hier staat is wat er eerst in `startKop` stond; alleen de vorm is anders. */
 function startWeer() {
+  if (plekWeg()) return plekWeerRij();
   const nu = vandaag();
   if (!briefing || briefing.datum !== nu) return null;
   const weerblok = (briefing.blokken || []).find(b => b.id === 'weer');
@@ -8448,6 +8701,9 @@ function tekenBriefing() {
         }
       }
 
+      /* Het weer op je eigen plek, of de knop om het aan te zetten. Alleen
+         in de briefing van vandaag: in het archief zegt het niets. */
+      if (b.id === 'weer' && (!ui.briefingDag || ui.briefingDag === vandaag())) inhoud.append(plekKaart());
       if (b.id === 'weer' && b.weer) {
         const w = b.weer;
         const d = document.createElement('div');
@@ -10762,6 +11018,7 @@ function controleerDag() {
     haalBriefing();   /* nieuwe dag: ook een nieuwe briefing proberen */
     haalMeldingen();
   }
+  plekVerversen(false);   /* doet zelf niets als het uit staat of nog vers is */
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) controleerDag(); });
 window.addEventListener('focus', controleerDag);
@@ -10774,6 +11031,7 @@ tekenAlles();
 
 haalBriefing();
 haalMeldingen();
+plekVerversen(false);
 
 if (!opslagWerkt) zeg('Let op: deze browser bewaart niets');
 
