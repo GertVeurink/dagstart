@@ -1301,6 +1301,7 @@
   .plekkaart .meta { color: var(--ink-3); font-size: 13px; margin-top: 4px; }
   .plekkaart .plekonder { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--lijn, rgba(127,127,127,.25));
                           font-weight: 600; font-size: 14px; }
+  .luchtrij.plek .plekthuis { font-size: 12px; opacity: .7; margin-top: 3px; }
   .luchtrij.plek { flex-direction: column; align-items: flex-start; gap: 6px; }
   .plekkaart .plekkop { font-weight: 600; font-size: 14px; }
   .plekkaart.klein { padding: 10px 14px; display: flex; gap: 10px; align-items: center;
@@ -7194,8 +7195,25 @@ function plekWeerRij() {
   if (r1) regels.push(el('div', { tekst: r1, style: 'opacity:.8' }));
   if (tijd) regels.push(el('div', { class: 'plekklok', 'data-soort': 'thuis', style: 'opacity:.8',
     tekst: plekKlokTekst('thuis') }));
+  /* Thuis in het klein eronder (Gerts wens, dezelfde avond). Uit de briefing
+     van vandaag; 's avonds, net als gewoon, die van morgen. */
+  const thuis = dalfsenRegel();
+  if (thuis) regels.push(el('div', { class: 'plekthuis', tekst: thuis }));
   const graden = w.nu != null ? el('div', { class: 'luchtgraden', tekst: w.nu + '\u00b0' }) : null;
   return el('div', { class: 'luchtrij plek' }, [graden, el('div', { class: 'luchtweer' }, regels)]);
+}
+
+function dalfsenRegel() {
+  if (!briefing || briefing.datum !== vandaag()) return '';
+  const weerblok = (briefing.blokken || []).find(b => b.id === 'weer');
+  const w = weerblok && weerblok.weer;
+  if (!w) return '';
+  const avond = /^avond/i.test(briefingNaam(briefing));
+  const d = avond ? morgenWeer(w) : Object.assign({}, w, w.dalfsen || {});
+  if (!d || d.min == null || d.max == null) return '';
+  const r = d.regenkans;
+  return 'Dalfsen ' + (avond ? 'morgen ' : '') + d.min + ' tot ' + d.max + '\u00b0' +
+    (r != null ? (r < 10 ? ' \u00b7 droog' : ' \u00b7 ' + r + '% regen') : '');
 }
 
 function plekKlokTekst(soort, voor) {
