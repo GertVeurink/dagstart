@@ -10514,6 +10514,8 @@ SPELLEN.frogger = {
   naam: 'Frogger', eenheid: ['oversteek', 'oversteken'],
   uitleg: 'Tik om een sprong vooruit te maken, veeg voor opzij of terug. Ontwijk de auto’s en spring op de stammen.',
   hint: 'Tik of veeg om te beginnen', mac: 'op de Mac: de pijltjestoetsen', eenPerVeeg: true,
+  /* Vooruit is een tik, dus een veeg is meestal opzij bedoeld (zie stuurVeeg). */
+  opzij: .6,
   begin(toeval) {
     const rijen = {};
     for (const r of FR_WATER) rijen[r] = froggerRij(toeval, r, true);
@@ -10837,9 +10839,17 @@ function tekenSpel() {
   /* Welke kant een beweging op wijst. De as die het duidelijkst wint telt;
      bij een schuine haal waar niets duidelijk wint gebeurt er niets, want dan
      raden we en is raden fout -- in Snake is een verkeerde bocht de dood. */
+  /* Een spel kan één kant voorrang geven (`opzij`). Bij Frogger is vooruit
+     een tik, dus wie veegt, wil bijna altijd opzij. Een duim veegt op een
+     telefoon in een boogje, vaak schuin omhoog; met de 1,3 van hierboven viel
+     zo'n veeg dan tussen beide assen in en gebeurde er niets. Met opzij 0,6
+     telt alles tot ruim 55 graden schuin nog als opzij, en wat steiler is als
+     omhoog of omlaag. Er blijft dan geen strook over waar niets gebeurt. */
   const stuurVeeg = (dx, dy) => {
-    if (Math.abs(dx) > Math.abs(dy) * 1.3) invoer('veeg', Math.sign(dx), 0);
-    else if (Math.abs(dy) > Math.abs(dx) * 1.3) invoer('veeg', 0, Math.sign(dy));
+    const voorrang = SPELLEN[spel ? spel.welk : welk].opzij;
+    const opzij = voorrang || 1.3, rechtop = voorrang ? 1 / voorrang : 1.3;
+    if (Math.abs(dx) > Math.abs(dy) * opzij) invoer('veeg', Math.sign(dx), 0);
+    else if (Math.abs(dy) > Math.abs(dx) * rechtop) invoer('veeg', 0, Math.sign(dy));
   };
 
   const opBord = (e) => {
@@ -10874,7 +10884,9 @@ function tekenSpel() {
   });
   bord.addEventListener('pointerup', (e) => {
     if (veeg && spel && !SPELLEN[spel.welk].sleep) {
-      if (!veeg.bewogen) invoer('tik', opBord(e), opBordY(e));
+      const dx = e.clientX - veeg.x, dy = e.clientY - veeg.y;
+      const flik = !veeg.gedaan && Math.max(Math.abs(dx), Math.abs(dy)) >= 8;
+      if (!veeg.bewogen && !flik) invoer('tik', opBord(e), opBordY(e));
       /* Een korte, snelle flik viel tussen wal en schip: meer dan 10 pixels, dus
          geen tik, maar minder dan 18, dus ook geen veeg. Je beweging verdween
          dan gewoon. Bij Tetris merk je dat nauwelijks -- het blok schuift niet
@@ -10883,11 +10895,12 @@ function tekenSpel() {
 
          Dus telt een gebaar dat eindigt zonder dat er iets gebeurde alsnog als
          één veeg, zolang hij maar ergens heen wees (8 pixels). Niet lager: dan
-         wordt elke onvaste tik een veeg. */
-      else if (!veeg.gedaan) {
-        const dx = e.clientX - veeg.x, dy = e.clientY - veeg.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) >= 8) stuurVeeg(dx, dy);
-      }
+         wordt elke onvaste tik een veeg.
+
+         Een flik van 8 tot 10 pixels gold eerst nog als tik, omdat 'bewogen'
+         pas boven de 10 aangaat. Bij Frogger is een tik vooruit: wie kort opzij
+         flikte, sprong zo de weg op. Nu is alles vanaf 8 pixels een flik. */
+      else if (flik) stuurVeeg(dx, dy);
     }
     veeg = null;
   });
