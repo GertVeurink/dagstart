@@ -361,6 +361,13 @@
               font-weight: 650; font-size: 15px; border-top: 1px solid var(--line);
               margin-top: 4px; }
   .ketenrij { display: flex; gap: 10px; padding: 4px 14px; font-size: 14px; }
+  .beurs { padding: 10px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+  .beurs > div { display: grid; grid-template-columns: 1.1fr 1.1fr .7fr 1.2fr;
+    gap: 8px; padding: 2px 0; align-items: baseline;
+    font-variant-numeric: tabular-nums; }
+  .beurs .naam { font-weight: 650; }
+  .beurs .koers, .beurs .verschil { text-align: right; white-space: nowrap; }
+  .beurs .wanneer { white-space: nowrap; color: var(--ink-3); font-size: 13px; text-align: right; }
   .ketenrij .wanneer { color: var(--ink-3); flex: none; min-width: 74px; }
   .ketenvoet { padding: 6px 14px 10px; color: var(--ink-3); font-size: 12.5px; }
   .uitlegvak { margin-top: 12px; }
@@ -8723,6 +8730,25 @@ function tekenBriefing() {
           leeg.textContent = (b.leeg && b.leeg[actief]) || 'Hier staat vandaag niets.';
           inhoud.append(leeg);
         }
+      }
+
+      /* De koersen van Anthropic en ASML (`beurs()` in ophalen.py), alleen in
+         de ochtend- en avondbriefing, boven het AI-nieuws. */
+      if (b.id === 'ai' && eersteTab && Array.isArray(b.beurs) && b.beurs.length) {
+        const vak = document.createElement('div');
+        vak.className = 'beurs';
+        for (const r of b.beurs) {
+          const rij = document.createElement('div');
+          for (const [klasse, tekst] of [['naam', r.naam], ['koers', r.koers],
+                                         ['verschil', r.verschil], ['wanneer', r.wanneer]]) {
+            const s = document.createElement('span');
+            s.className = klasse;
+            s.textContent = tekst || '';
+            rij.append(s);
+          }
+          vak.append(rij);
+        }
+        inhoud.append(vak);
       }
 
       /* Het weer op je eigen plek, of de knop om het aan te zetten. Alleen
