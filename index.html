@@ -11061,6 +11061,41 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) cont
 window.addEventListener('focus', controleerDag);
 setInterval(controleerDag, 60000);
 
+/* Kom je terug bij een app die al openstond, dan moet hij bijwerken, ook op
+   dezelfde dag. Tot 23 december 2026 deed hij dat alleen bij een nieuwe dag:
+   Gert zag 's middags nog Keijzer en Otte staan, terwijl de versie die ze
+   inklapt al sinds 07:00 online stond. Zijn telefoon had de app nog open.
+
+   Is er een nieuwe versie van de app, dan herladen. Anders alleen de briefing
+   en de meldingen opnieuw halen. Niet tijdens een spel, een training, het
+   invullen van iets of het luisteren: dan raak je kwijt waar je mee bezig was. */
+const BIJWERK_NA = 20 * 60000;   /* ruim boven de tien minuten die Pages cachet */
+let bijgewerktOp = Date.now();
+let appMerk = null;
+async function haalAppMerk() {
+  try {
+    const r = await fetch('index.html', { method: 'HEAD', cache: 'no-store' });
+    return r.ok ? (r.headers.get('etag') || r.headers.get('last-modified')) : null;
+  } catch (e) { return null; }
+}
+function ergensMeeBezig() {
+  if (['training', 'spel', 'instellingen'].includes(ui.tab)) return true;
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  return [...document.querySelectorAll('audio')].some(x => !x.paused);
+}
+async function bijTerugkomst() {
+  if (document.hidden || Date.now() - bijgewerktOp < BIJWERK_NA || ergensMeeBezig()) return;
+  bijgewerktOp = Date.now();
+  const merk = await haalAppMerk();
+  if (merk && appMerk && merk !== appMerk && !ergensMeeBezig()) { location.reload(); return; }
+  if (!appMerk) appMerk = merk;
+  haalBriefing();
+  haalMeldingen();
+}
+document.addEventListener('visibilitychange', bijTerugkomst);
+haalAppMerk().then(m => { appMerk = m; });
+
 laad();
 rolDoor();
 getekendOp = vandaag();
