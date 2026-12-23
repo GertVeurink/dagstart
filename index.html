@@ -7989,11 +7989,16 @@ function tekenKeten(k, opties) {
   const punten = k.punten || [];
   const stil = k.nagekeken !== false && !punten.some(p => p.nieuw);
 
-  const tekenPunten = () => {
-    for (const p of punten) {
+  /* Een regel die al drie dagen hetzelfde zegt (`oud`, gezet door klap_oud()
+     in ophalen.py) klapt in, en bij nieuws staat alleen het nieuwe er, zonder
+     de vaste regel erboven. Op een stille dag klapt alles in. */
+  const tekenPunten = lijst => {
+    for (const p of lijst) {
       const d = maak('div', 'ketenpunt' + (p.nieuw ? ' veranderd' : '') +
                             (p.afgerond ? ' afgerond' : ''));
-      d.append(maak('span', 'naam', p.naam), document.createTextNode('  ' + p.status));
+      d.append(maak('span', 'naam', p.naam));
+      /* `voet` heeft alleen de Opsporingsradar, en die houdt zijn regels. */
+      if (!p.nieuw || p.afgerond || k.voet) d.append(document.createTextNode('  ' + p.status));
       if (p.statusbron && p.statusbron.link && !p.nieuw) {
         d.append(document.createTextNode(' '),
                  link(p.statusbron.link, p.statusbron.bron, 'bronlink'));
@@ -8008,8 +8013,10 @@ function tekenKeten(k, opties) {
     }
   };
 
-  if (stil) {
-    vak.append(maak('div', 'ketenleeg', o.leeg));
+  const dicht = stil ? punten : punten.filter(p => p.oud && !p.nieuw);
+  if (stil) vak.append(maak('div', 'ketenleeg', o.leeg));
+  else tekenPunten(punten.filter(p => !dicht.includes(p)));
+  if (dicht.length) {
     /* Zelfde knop en opslag als de kopjes in een nieuwsblok. */
     const sleutel = o.sleutel;
     const open = !!ui.kopOpen[sleutel];
@@ -8018,15 +8025,13 @@ function tekenKeten(k, opties) {
     knop.dataset.sleutel = 'kop:' + sleutel;
     knop.innerHTML = '<span class="naam">Stand van zaken</span>' +
                      '<span class="aantal"></span><span class="pijl">&#9656;</span>';
-    knop.querySelector('.aantal').textContent = punten.length;
+    knop.querySelector('.aantal').textContent = dicht.length;
     knop.addEventListener('click', () => {
       ui.kopOpen[sleutel] = !ui.kopOpen[sleutel];
       herteken(tekenBriefing, 'kop:' + sleutel);
     });
     vak.append(knop);
-    if (open) tekenPunten();
-  } else {
-    tekenPunten();
+    if (open) tekenPunten(dicht);
   }
 
   if (k.kalender && k.kalender.length) {
