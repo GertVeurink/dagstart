@@ -8732,8 +8732,8 @@ function tekenBriefing() {
         }
       }
 
-      /* De koersen van Anthropic en ASML (`beurs()` in ophalen.py), alleen in
-         de ochtend- en avondbriefing, boven het AI-nieuws. */
+      /* De koersen van Anthropic en ASML (`beurs()` in ophalen.py), in elke
+         ronde, boven het AI-nieuws. */
       if (b.id === 'ai' && eersteTab && Array.isArray(b.beurs) && b.beurs.length) {
         const vak = document.createElement('div');
         vak.className = 'beurs';
