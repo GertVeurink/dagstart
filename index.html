@@ -3265,7 +3265,8 @@ function tekenSport(sp) {
   }
 
   const f = sp.f1 || {};
-  if ((f.uitslag || []).length || (f.stand || []).length) {
+  if ((f.uitslag || []).length || (f.stand || []).length
+      || (f.volgende && f.volgende.wanneer)) {
     groep('Formule 1', f.race || '');
   }
   if ((f.uitslag || []).length) {
@@ -3302,8 +3303,10 @@ function tekenSport(sp) {
   /* De stand loopt achter op de uitslagen -- een wedstrijd van vanmiddag staat
      er 's avonds soms nog niet in. Dat is geen fout van de app, dus zeggen we
      het erbij in plaats van het te verbergen. */
-  voet('Standen bijgewerkt om ' + (sp.bijgewerkt || '?')
-       + '. Een uitslag van vandaag staat er soms nog niet in.');
+  if ((v.stand || []).length || (f.stand || []).length) {
+    voet('Standen bijgewerkt om ' + (sp.bijgewerkt || '?')
+         + '. Een uitslag van vandaag staat er soms nog niet in.');
+  }
   return vak;
 }
 
