@@ -834,6 +834,10 @@
   .ovfoto a { position: relative; display: block; height: 19vh; min-height: 112px; border-radius: 16px; overflow: hidden;
               color: #fff; text-decoration: none; background: rgba(255,255,255,.12); }
   .ovfoto.een { margin-top: 2px; }
+  .ovfoto.naast { grid-template-columns: 1fr 1fr; align-items: end; }
+  .ovfoto.naast.een { grid-template-columns: 1fr; }
+  .ovfoto.naast a { height: 27vh; }
+  .ovfoto.naast span b { overflow-wrap: anywhere; hyphens: auto; }
   .ovfoto.een a { height: 28vh; }
   .ovfoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ovfoto span { position: absolute; inset: auto 0 0; padding: 34px 12px 9px; font-size: 13px; line-height: 1.3;
@@ -6521,6 +6525,20 @@ function ovFoto(w, zonderPlek) {
     el('b', { tekst: w.naam }), document.createTextNode(langeDatum(w.datum).replace(/^\S+ /, '') + (bij ? ' \u00b7 ' + bij : ''))])]);
 }
 
+/* De zeldzaamste en de mooiste nieuwe soort. Zijn ze dezelfde, dan één foto.
+   Hoe zeldzaam staat erbij, met de woorden van waarneming.nl. */
+function ovUitblinkers(p) {
+  const woord = w => ['', 'algemeen', 'vrij algemeen', 'zeldzaam', 'zeer zeldzaam'][w.zeldzaam] || '';
+  const z = p.zeldzaamst, m = p.mooi;
+  const zelfde = z && m && z.link === m.link;
+  const paren = zelfde ? [['De zeldzaamste en de mooiste', m]]
+    : [z && [p.gedeeld ? 'Een van de zeldzaamste' : 'De zeldzaamste', z], m && ['De mooiste', m]].filter(Boolean);
+  if (!paren.length) return [];
+  return [el('div', { class: 'ovfoto naast' + (paren.length === 1 ? ' een' : '') }, paren.map(([kop, w]) =>
+    el('div', null, [el('div', { class: 'ovboven', tekst: kop }),
+      ovFoto(Object.assign({}, w, { groep: woord(w) }), true)])))];
+}
+
 /* De schermen, op volgorde: [kleur, de inhoud]. Wat er niet is, komt er niet
    in: zonder trainingen geen leeg trainingsscherm. */
 function ovSchermen(o) {
@@ -6612,8 +6630,7 @@ function ovSchermen(o) {
         : 'Er kwam deze maand niets bij.')),
       namen.length ? el('div', { class: 'ovboven', tekst: 'Nieuw in ' + maandnaam + (jaar ? ' (' + p.maand + ')' : '') }) : null,
       namen.length ? zin(rij + '.') : null,
-      p.mooi ? el('div', { class: 'ovboven', tekst: 'De mooiste nieuwe' }) : null,
-      p.mooi ? el('div', { class: 'ovfoto een' }, [ovFoto(p.mooi, true)]) : null);
+      ...ovUitblinkers(p));
   }
 
   const eind = o.tm < vandaag() ? o.tm : vandaag();
