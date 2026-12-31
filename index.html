@@ -833,6 +833,8 @@
   .ovfoto { display: grid; gap: 10px; margin-top: 16px; }
   .ovfoto a { position: relative; display: block; height: 19vh; min-height: 112px; border-radius: 16px; overflow: hidden;
               color: #fff; text-decoration: none; background: rgba(255,255,255,.12); }
+  .ovfoto.een { margin-top: 2px; }
+  .ovfoto.een a { height: 28vh; }
   .ovfoto img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ovfoto span { position: absolute; inset: auto 0 0; padding: 34px 12px 9px; font-size: 13px; line-height: 1.3;
                  text-shadow: 0 1px 3px rgba(0,0,0,.6);
@@ -6511,6 +6513,14 @@ function ovUitleg(lijst, vanaf) {
   }));
 }
 
+function ovFoto(w, zonderPlek) {
+  const foto = el('img', { src: w.foto, alt: w.naam, decoding: 'async' });
+  foto.addEventListener('error', () => foto.remove());
+  const bij = zonderPlek ? (w.groep || '').toLowerCase() : w.plek;
+  return el('a', { href: w.link || '#', target: '_blank', rel: 'noopener' }, [foto, el('span', null, [
+    el('b', { tekst: w.naam }), document.createTextNode(langeDatum(w.datum).replace(/^\S+ /, '') + (bij ? ' \u00b7 ' + bij : ''))])]);
+}
+
 /* De schermen, op volgorde: [kleur, de inhoud]. Wat er niet is, komt er niet
    in: zonder trainingen geen leeg trainingsscherm. */
 function ovSchermen(o) {
@@ -6586,12 +6596,24 @@ function ovSchermen(o) {
   if (n && n.waarnemingen) {
     erbij('dennen', boven('Jouw natuur'), h(ovDuizend(n.soorten) + ' soorten in ' + ovDuizend(n.waarnemingen) + ' waarnemingen'),
       (n.groepen || []).length ? zin('Vooral ' + n.groepen.map(g => g[0].toLowerCase() + ' (' + g[1] + ')').join(', ').replace(/, ([^,]*)$/, ' en $1') + '.') : null,
-      (n.mooi || []).length ? el('div', { class: 'ovfoto' }, n.mooi.map(w => {
-        const foto = el('img', { src: w.foto, alt: w.naam, decoding: 'async' });
-        foto.addEventListener('error', () => foto.remove());
-        return el('a', { href: w.link || '#', target: '_blank', rel: 'noopener' }, [foto, el('span', null, [
-          el('b', { tekst: w.naam }), document.createTextNode(langeDatum(w.datum).replace(/^\S+ /, '') + (w.plek ? ' \u00b7 ' + w.plek : ''))])]);
-      })) : null);
+      (n.mooi || []).length ? el('div', { class: 'ovfoto' }, n.mooi.map(w => ovFoto(w))) : null);
+  }
+
+  /* Gerts eigen locatie op waarneming.nl: zijn soortenlijst groeit nog elke
+     maand. Bij het jaar staan alleen de namen van de laatste maand, want
+     driehonderd namen leest niemand. */
+  const p = o.plek;
+  if (p && p.soorten) {
+    const namen = p.namen || [], rest = p.maand - namen.length;
+    const rij = namen.join(', ') + (rest > 0 ? ' en nog ' + rest : '');
+    erbij('zee', boven('Jouw plek: ' + p.naam), reus(ovDuizend(p.soorten)),
+      zin('soorten staan er nu op je lijst. ' + (p.nieuw
+        ? ovDuizend(p.nieuw) + (p.nieuw === 1 ? ' daarvan is nieuw' : ' daarvan zijn nieuw') + (jaar ? ' in ' + o.titel : ' deze maand') + '.'
+        : 'Er kwam deze maand niets bij.')),
+      namen.length ? el('div', { class: 'ovboven', tekst: 'Nieuw in ' + maandnaam + (jaar ? ' (' + p.maand + ')' : '') }) : null,
+      namen.length ? zin(rij + '.') : null,
+      p.mooi ? el('div', { class: 'ovboven', tekst: 'De mooiste nieuwe' }) : null,
+      p.mooi ? el('div', { class: 'ovfoto een' }, [ovFoto(p.mooi, true)]) : null);
   }
 
   const eind = o.tm < vandaag() ? o.tm : vandaag();
@@ -6613,6 +6635,7 @@ function ovSchermen(o) {
       t.rondje ? ['Snelste 5 km', looptijdTekst(t.rondje.t)] : null,
       t.oefeningen[0] ? ['Meeste sets', t.oefeningen[0].naam] : null,
       n && n.mooi && n.mooi[0] ? ['Mooiste soort', n.mooi[0].naam] : null,
+      p && p.soorten ? ['Welsum', ovDuizend(p.soorten) + ' soorten'] : null,
     ].filter(Boolean).map(([a, b]) => { const li = el('li', { class: 'ovslotrij' }, [el('em', { tekst: a }), el('b', { tekst: b })]); return li; })),
     klein(jaar ? 'Vanaf januari komt er aan het eind van elke maand een nieuwe.' : 'Tot het eind van de volgende maand.'),
     el('button', { type: 'button', class: 'vlees', tekst: 'Klaar', onclick: sluitOverzicht }));
