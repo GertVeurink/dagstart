@@ -24,7 +24,7 @@ const DATA_HOST = 'raw.githubusercontent.com';
    seconden: lang genoeg dat een gewone verbinding hem altijd wint, kort genoeg
    dat je er bij een trage niet naar zit te kijken. */
 const NETWERK_GEDULD = 2000;
-const VERSIE = 'oprij-c0b2417c';
+const VERSIE = 'oprij-50f9c032';
 const BESTANDEN = [
   './',
   './index.html',
@@ -38,7 +38,10 @@ const BESTANDEN = [
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSIE);
-    await cache.addAll(BESTANDEN);
+    /* `reload`: langs de tussenopslag van de browser. GitHub Pages zegt dat een
+       bestand tien minuten hergebruikt mag worden, en dan kwam hier de vórige
+       pagina onder het nieuwe versienummer terecht (1 januari 2027). */
+    await cache.addAll(BESTANDEN.map((b) => new Request(b, { cache: 'reload' })));
     await self.skipWaiting();
   })());
 });
@@ -81,7 +84,12 @@ self.addEventListener('fetch', (e) => {
        Deze belofte gaat nooit stuk -- een mislukte poging wordt `null`.
        Zonder die `catch` zou een verzoek dat we hieronder laten lopen een
        onafgehandelde afwijzing opleveren. */
-    const netwerk = fetch(req).then((res) => {
+    /* De pagina zelf vragen we altijd na bij GitHub (`no-cache`), anders geeft de
+       browser hem tot tien minuten na een update nog uit zijn eigen
+       tussenopslag. Is er niets veranderd, dan is het antwoord een paar bytes.
+       Foto's en iconen niet: die veranderen zelden. */
+    const isPagina = eigen && (req.mode === 'navigate' || url.pathname.endsWith('.html'));
+    const netwerk = (isPagina ? fetch(req, { cache: 'no-cache' }) : fetch(req)).then((res) => {
       if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) {
         cache.put(req, res.clone());
       }
