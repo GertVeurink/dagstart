@@ -1197,8 +1197,8 @@
                 border-top: 1px solid var(--line); padding: 14px 4px 4px; }
   .starthemel:active { opacity: .7; }
   .starthemel svg { flex: none; width: 84px; height: 84px; border-radius: 12px; background: #14304b; }
-  .starthemel .kop { font-family: var(--serif); font-size: 17px; line-height: 1.3; }
-  .starthemel .zin { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+  .starthemel .hemelkop { font-family: var(--serif); font-size: 17px; line-height: 1.3; }
+  .starthemel .hemelzin { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
   .starthemel .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
   /* Drie albums voor deze week: dezelfde dunne lijn en letters als het
@@ -6400,8 +6400,8 @@ function startOpkijken() {
     if (o.teken === 'zon') teken('circle', { cx: 68, cy: 36, r: 25, fill: '#14304b' });
   }
   return el('a', { class: 'starthemel', href: o.link, target: '_blank', rel: 'noopener' }, [svg, el('div', null, [
-    el('div', { class: 'kop', tekst: o.kop }),
-    el('div', { class: 'zin' }, [document.createTextNode(o.zin + '  '), el('span', { class: 'naar', tekst: 'Opkijken \u203a' })]),
+    el('div', { class: 'hemelkop', tekst: o.kop }),
+    el('div', { class: 'hemelzin' }, [document.createTextNode(o.zin + '  '), el('span', { class: 'naar', tekst: 'Opkijken \u203a' })]),
   ])]);
 }
 
