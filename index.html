@@ -1160,46 +1160,33 @@
                       color: var(--teal); flex: none; width: 10px; }
   .startkoppen li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* De passage van vandaag uit Denkwerk (sinds 15 november 2026). Bewust
-     geen kaart met een gekleurde rand zoals de ingangen erboven: dit is geen
-     werk om te doen maar iets om even bij stil te staan. Een dunne lijn
-     erboven, de schreefletter cursief, en hooguit zes regels -- de rest staat
-     in Denkwerk zelf, en daar brengt een tik je heen. */
-  .startcitaat { display: block; color: inherit; text-decoration: none;
-                 border-top: 1px solid var(--line); padding: 12px 4px 4px; margin-top: 2px; }
-  .startcitaat:active { opacity: .7; }
-  .startcitaat q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6;
-                   overflow: hidden; quotes: '\201C' '\201D';
-                   font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.4; }
-  .startcitaat .wie { margin-top: 6px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
-  .startcitaat .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
-
-  /* Het kunstwerk van vandaag uit Museumgids (sinds 22 november 2026), onder
-     het citaat en in dezelfde rust: een dunne lijn erboven, het werk heel op
-     een zachte wand (nooit bijgesneden, het is een schilderij), en het
-     bijschrift zoals op een museumbordje. */
-  .startkunst { display: block; color: inherit; text-decoration: none;
-                border-top: 1px solid var(--line); padding: 14px 4px 4px; }
-  .startkunst:active { opacity: .7; }
-  .startkunst .wand { background: var(--panel-2); border-radius: 12px; padding: 14px;
-                      display: flex; justify-content: center; }
-  .startkunst img { display: block; max-width: 100%; max-height: 260px; border-radius: 2px;
-                    box-shadow: 0 2px 10px rgba(0,0,0,.18); opacity: 0; transition: opacity .4s; }
-  .startkunst img.geladen { opacity: 1; }
-  .startkunst .maker { margin-top: 9px; font-size: 13.5px; color: var(--ink-2); }
-  .startkunst .titel { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.3; }
-  .startkunst .waar { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
-  .startkunst .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
-
-  /* Waar je vanavond naar kijkt, uit Opkijken (sinds 1 januari 2027). Klein,
-     met een stukje nachthemel ernaast: de briefing blijft de hoofdzaak. */
-  .starthemel { display: flex; gap: 14px; align-items: center; color: inherit; text-decoration: none;
-                border-top: 1px solid var(--line); padding: 14px 4px 4px; }
-  .starthemel:active { opacity: .7; }
-  .starthemel svg { flex: none; width: 84px; height: 84px; border-radius: 12px; background: #14304b; }
-  .starthemel .hemelkop { font-family: var(--serif); font-size: 17px; line-height: 1.3; }
-  .starthemel .hemelzin { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
-  .starthemel .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  /* De uitspraak uit Denkwerk, het kunstwerk uit Museumgids en de hemel uit
+     Opkijken. Sinds 1 januari 2027 één rustige rij: links een vakje van 84
+     pixels, net zo groot als de hoezen bij Luisteren, rechts de tekst. Gert
+     vroeg daarom; daarvoor stond het schilderij groot en had de denker geen
+     gezicht. Alleen de waarneming mag nog groot. Geen kaart met een gekleurde
+     rand: dit is geen werk om te doen. */
+  .startrij { display: flex; gap: 13px; align-items: flex-start; color: inherit; text-decoration: none;
+              border-top: 1px solid var(--line); padding: 14px 4px 4px; }
+  .startrij:active { opacity: .7; }
+  .startrij .vak { flex: none; width: 84px; height: 84px; border-radius: 6px; overflow: hidden;
+                   background: var(--panel-2); }
+  .startrij .vak img { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
+  .startrij .vak img.geladen { opacity: 1; }
+  /* Een gezicht zit bijna altijd bovenin het portret. Een schilderij wordt
+     nooit bijgesneden: dat past heel in het vakje. */
+  .startcitaat .vak img { object-fit: cover; object-position: 50% 18%; }
+  .startkunst .vak img { object-fit: contain; }
+  .starthemel .vak { background: #14304b; }
+  .startrij .rijtekst { flex: 1; min-width: 0; }
+  .startrij .groot { font-family: var(--serif); font-size: 17px; line-height: 1.3; }
+  .startrij .klein { font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+  .startrij .groot + .klein { margin-top: 3px; }
+  .startrij .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .startkunst .groot, .startcitaat q { font-style: italic; }
+  /* Hooguit negen regels; de rest van een lange passage staat in Denkwerk. */
+  .startcitaat q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9;
+                   overflow: hidden; quotes: '\201C' '\201D'; }
 
   /* Drie albums voor deze week: dezelfde dunne lijn en letters als het
      citaat en het kunstwerk, zodat het bij die rij hoort en niet bij de tegels. */
@@ -6340,13 +6327,31 @@ function startCitaat() {
   if (!c || !c.tekst) return null;
   const bron = c.wie + (c.werk ? ', ' + c.werk + (c.jaar ? ' (' + c.jaar + ')' : '') : '') +
     (c.parafrase ? ', in eigen woorden' : '');
-  return el('a', { class: 'startcitaat', href: c.link, target: '_blank', rel: 'noopener' }, [
-    el('q', { tekst: c.tekst }),
-    el('div', { class: 'wie' }, [
+  const tekst = el('div', { class: 'rijtekst' }, [
+    el('q', { class: 'groot', tekst: c.tekst }),
+    el('div', { class: 'klein' }, [
       document.createTextNode(bron + '  '),
       el('span', { class: 'naar', tekst: 'Denkwerk \u203a' }),
     ]),
   ]);
+  /* Negen denkers hebben geen vrij portret, en zonder bereik laadt het niet:
+     dan blijft alleen de tekst over, zonder leeg vakje. */
+  let vak = null;
+  if (/^https:\/\/gertveurink\.github\.io\/denkwerk\/portretten\//.test(c.portret || '')) {
+    vak = startVak(c.portret, 'Portret van ' + c.wie, () => vak.remove());
+  }
+  return el('a', { class: 'startrij startcitaat', href: c.link, target: '_blank', rel: 'noopener' },
+            vak ? [vak, tekst] : [tekst]);
+}
+
+/* Het vakje van 84 pixels links op het startscherm, met een beeld erin dat
+   rustig opkomt. `mis` zegt wat er gebeurt als het beeld niet laadt. */
+function startVak(src, alt, mis) {
+  const beeld = el('img', { alt, loading: 'lazy', decoding: 'async' });
+  beeld.addEventListener('load', () => beeld.classList.add('geladen'));
+  beeld.addEventListener('error', mis);
+  beeld.src = src;
+  return el('div', { class: 'vak' }, [beeld]);
 }
 
 /* Het kunstwerk van vandaag uit Museumgids, Gerts eigen app met musea. Net als
@@ -6359,16 +6364,15 @@ function startCitaat() {
 function startKunst() {
   const w = briefing && briefing.datum === vandaag() && briefing.museumwerk;
   if (!w || !w.beeld || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(w.beeld)) return null;
-  const beeld = el('img', { src: w.beeld, alt: w.titel + ', ' + w.maker, loading: 'lazy', decoding: 'async' });
-  beeld.addEventListener('load', () => beeld.classList.add('geladen'));
-  beeld.addEventListener('error', () => kaart.remove());
-  const kaart = el('a', { class: 'startkunst', href: w.link, target: '_blank', rel: 'noopener' }, [
-    el('div', { class: 'wand' }, [beeld]),
-    el('div', { class: 'maker', tekst: w.maker }),
-    el('div', { class: 'titel', tekst: w.titel + (w.jaar ? ', ' + w.jaar : '') }),
-    el('div', { class: 'waar' }, [
-      document.createTextNode(w.museum + (w.plaats ? ', ' + w.plaats : '') + '  '),
-      el('span', { class: 'naar', tekst: 'Museumgids \u203a' }),
+  const kaart = el('a', { class: 'startrij startkunst', href: w.link, target: '_blank', rel: 'noopener' }, [
+    startVak(w.beeld, w.titel + ', ' + w.maker, () => kaart.remove()),
+    el('div', { class: 'rijtekst' }, [
+      el('div', { class: 'klein', tekst: w.maker }),
+      el('div', { class: 'groot', tekst: w.titel + (w.jaar ? ', ' + w.jaar : '') }),
+      el('div', { class: 'klein' }, [
+        document.createTextNode(w.museum + (w.plaats ? ', ' + w.plaats : '') + '  '),
+        el('span', { class: 'naar', tekst: 'Museumgids \u203a' }),
+      ]),
     ]),
   ]);
   return kaart;
@@ -6399,10 +6403,14 @@ function startOpkijken() {
     if (o.teken === 'Saturnus') teken('ellipse', { cx: 50, cy: 50, rx: 25, ry: 6, fill: 'none', stroke: '#dcc07c', 'stroke-width': 3, transform: 'rotate(-14 50 50)' });
     if (o.teken === 'zon') teken('circle', { cx: 68, cy: 36, r: 25, fill: '#14304b' });
   }
-  return el('a', { class: 'starthemel', href: o.link, target: '_blank', rel: 'noopener' }, [svg, el('div', null, [
-    el('div', { class: 'hemelkop', tekst: o.kop }),
-    el('div', { class: 'hemelzin' }, [document.createTextNode(o.zin + '  '), el('span', { class: 'naar', tekst: 'Opkijken \u203a' })]),
-  ])]);
+  return el('a', { class: 'startrij starthemel', href: o.link, target: '_blank', rel: 'noopener' }, [
+    el('div', { class: 'vak' }, [svg]),
+    el('div', { class: 'rijtekst' }, [
+      el('div', { class: 'groot', tekst: o.kop }),
+      el('div', { class: 'klein' }, [document.createTextNode(o.zin + '  '),
+        el('span', { class: 'naar', tekst: 'Opkijken \u203a' })]),
+    ]),
+  ]);
 }
 
 /* Luisteren: de nieuwste AI Report, de drie albums van de week en je
