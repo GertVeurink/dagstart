@@ -225,6 +225,20 @@
   @media (prefers-reduced-motion: reduce) { .ringknop .ring, .ringknop .vol { transition: none; }
     .ringknop.net .vol { animation: none; } }
 
+  /* --- even ademen (1 januari 2027), uitleg bij ademBlok() --- */
+  .adem { display: block; position: relative; width: 236px; height: 236px; max-width: 100%; margin: 6px auto 4px;
+    padding: 0; border: 0; background: none; font: inherit; color: var(--accent-ink); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .adem svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .adem .baan { fill: none; stroke: var(--line); stroke-width: 2; }
+  .adem .vol { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+  .adem .bol { position: absolute; inset: 14px; border-radius: 50%; transform: scale(.5); will-change: transform;
+    background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, var(--panel)) 0%,
+      color-mix(in srgb, var(--accent) 38%, var(--panel)) 100%); }
+  .adem .woord { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; font-weight: 600; line-height: 1.2; text-align: center; padding: 0 72px; }
+  .adem-bij { text-align: center; font-size: 13.5px; color: var(--ink-3); margin: 8px 0 2px; }
+
   /* --- afvalkalender --- */
   .afval-nu { font-size: 16px; font-weight: 600; }
   .afval-nu.straks { color: var(--accent-ink); }
@@ -3947,6 +3961,7 @@ function tekenVandaag() {
   if (afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart, true));
 
   doel.appendChild(ringBlok(nu, d));
+  doel.appendChild(klapRegel('adem', 'Even ademen', '1 minuut', ademBlok()));
   if (uitdaging) doel.appendChild(klapRegel('uitdaging', UITDAGING.naam, uitdagingKort(), uitdaging));
   if (meting) doel.appendChild(gewogen
     ? klapRegel('meten', 'Wegen', metingKort(), meting)
@@ -3973,6 +3988,83 @@ function klapRegel(sleutel, titel, kort, blok, nadruk) {
   ]);
   knop.dataset.sleutel = 'klap:' + sleutel;
   return el('div', { class: 'klapvak' + (open ? ' open' : '') }, open ? [knop, blok] : [knop]);
+}
+
+/* ---------- even ademen (1 januari 2027) ----------
+   Gerts wens: een cirkel met adem in en adem uit, om kort even in te checken.
+   Zes keer vier tellen in en zes tellen uit: precies een minuut. Zo kort met
+   opzet: een lange meditatie (Headspace) stelt Gert uit. Wie door wil, tikt na
+   afloop op "Nog een minuut". Dat langer uitademen beter werkt is niet bewezen;
+   vijf om vijf mag net zo goed. Geen vinkje en geen telling:
+   Mindfulness als gewoonte ging er op 13 december 2026 juist uit.
+
+   Het blok wordt één keer gemaakt en bij elke hertekening teruggezet, zodat
+   een verse briefing op de achtergrond je niet halverwege onderbreekt. De maat
+   van de cirkel komt daarom van de klok en niet van een animatie in de opmaak,
+   die bij terugzetten opnieuw zou beginnen. Klap je de regel dicht, ga je naar
+   een ander scherm of leg je de app weg, dan stopt hij. */
+const ADEM_IN = 4, ADEM_UIT = 6, ADEM_KEREN = 6;
+let ademVak = null;
+function ademBlok() {
+  if (ademVak) return ademVak;
+  const duur = (ADEM_IN + ADEM_UIT) * ADEM_KEREN;
+  const omtrek = 2 * Math.PI * 49;
+  const knop = el('button', { type: 'button', class: 'adem' });
+  knop.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="baan" cx="50" cy="50" r="49"/>' +
+    '<circle class="vol" cx="50" cy="50" r="49" stroke-dasharray="' + omtrek + '"/></svg>' +
+    '<span class="bol"></span><span class="woord" aria-live="polite"></span>';
+  const bol = knop.querySelector('.bol');
+  const vol = knop.querySelector('.vol');
+  const woord = knop.querySelector('.woord');
+  const bij = el('p', { class: 'adem-bij' });
+  let begin = null;   // null = staat stil
+  let slot = null;    // houdt het scherm aan; een telefoon gaat soms al na 30 tellen uit
+
+  const zet = (w, b) => {
+    if (woord.textContent !== w) woord.textContent = w;
+    if (bij.textContent !== b) bij.textContent = b;
+  };
+  /* `deel` is hoe vol je longen zijn, `voortgang` hoever de minuut is. */
+  const beeld = (deel, voortgang) => {
+    bol.style.transform = 'scale(' + (rustigAan() ? .8 : .5 + .5 * deel).toFixed(4) + ')';
+    bol.style.opacity = rustigAan() ? (.5 + .5 * deel).toFixed(3) : '';
+    vol.style.strokeDashoffset = omtrek * (1 - voortgang);
+    vol.style.visibility = voortgang ? '' : 'hidden';
+  };
+  const stop = (klaar) => {
+    begin = null;
+    if (slot) { slot.release().catch(() => {}); slot = null; }
+    beeld(0, 0);
+    zet(klaar ? 'Nog een minuut' : 'Begin', klaar ? 'Dat was een minuut. Hoe zit je erbij?'
+      : ADEM_IN + ' tellen in, ' + ADEM_UIT + ' tellen uit, een minuut lang');
+  };
+  const stap = () => {
+    if (begin === null) return;
+    /* Zonder offsetParent staat het blok niet (meer) in beeld. */
+    if (!knop.offsetParent || document.hidden) return stop(false);
+    const t = (performance.now() - begin) / 1000;
+    if (t >= duur) return stop(true);
+    const r = t % (ADEM_IN + ADEM_UIT);
+    const erin = r < ADEM_IN;
+    const x = erin ? r / ADEM_IN : 1 - (r - ADEM_IN) / ADEM_UIT;
+    beeld((1 - Math.cos(Math.PI * x)) / 2, t / duur);
+    zet(erin ? 'Adem in' : 'Adem uit', 'Tik om te stoppen');
+    requestAnimationFrame(stap);
+  };
+  knop.addEventListener('click', async () => {
+    if (begin !== null) return stop(false);
+    const mijn = begin = performance.now();
+    stap();
+    try {
+      const s = await navigator.wakeLock.request('screen');
+      if (begin === mijn) slot = s; else s.release().catch(() => {});
+    } catch (e) { /* kan niet op elk toestel; dan gaat het gewoon zonder */ }
+  });
+  /* In een weggelegde app staat requestAnimationFrame stil, dus hier apart. */
+  document.addEventListener('visibilitychange', () => { if (document.hidden && begin !== null) stop(false); });
+  stop(false);
+  ademVak = paneel('Even ademen', null, [knop, bij]);
+  return ademVak;
 }
 
 function uitdagingKort() {
