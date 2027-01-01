@@ -3946,7 +3946,9 @@ function tekenVandaag() {
      niet elke dag telt (de challenge, wegen, de bak) als een smalle regel
      die openklapt. Alles van vroeger is er nog; het staat alleen anders.
 
-     Wat dringt, staat bovenaan: de bak die vandaag of morgen aan de weg moet.
+     De bak staat sinds 1 januari 2027 altijd onder de taken, op Gerts wens;
+     moet hij vandaag of morgen aan de weg, dan kleurt de regel warm. Tot dan
+     schoof hij in dat geval naar boven.
 
      Sinds 1 december 2026 is de volgorde daaronder Gerts eigen keuze: de
      ringen, dan de maandchallenge, dan Wegen, dan de taken. Wegen staat daar
@@ -3959,8 +3961,6 @@ function tekenVandaag() {
   const gewogen = !!(metingVanDag(nu) && metingVanDag(nu).gewicht != null);
   const uitdaging = tekenUitdaging();
 
-  if (afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart, true));
-
   doel.appendChild(ringBlok(nu, d));
   doel.appendChild(klapRegel('adem', 'Even ademen', '1 minuut', ademBlok()));
   if (uitdaging) doel.appendChild(klapRegel('uitdaging', UITDAGING.naam, uitdagingKort(), uitdaging));
@@ -3969,7 +3969,7 @@ function tekenVandaag() {
     : klapRegel('meten', 'Wegen', 'vandaag nog niet', meting, true));
   doel.appendChild(klapRegel('taken', 'Taken', takenKort(), tekenTaken()));
 
-  if (afvalkaart && !afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart));
+  if (afvalkaart) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart, afvalDringt));
 
   doel.appendChild(tekenVerjaardagen());
 }
@@ -4411,7 +4411,7 @@ function tekenAfval() {
     el('div', { class: 'afval-bij', tekst: bij }),
     lijst,
   ]);
-  /* tekenVandaag() leest dit af om te bepalen of de kaart bovenaan hoort. */
+  /* tekenVandaag() leest dit af om te bepalen of de regel warm kleurt. */
   kaart.dataset.dringt = n <= 1 ? '1' : '0';
   return kaart;
 }
