@@ -1191,6 +1191,16 @@
   .startkunst .waar { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
   .startkunst .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
 
+  /* Waar je vanavond naar kijkt, uit Opkijken (sinds 1 januari 2027). Klein,
+     met een stukje nachthemel ernaast: de briefing blijft de hoofdzaak. */
+  .starthemel { display: flex; gap: 14px; align-items: center; color: inherit; text-decoration: none;
+                border-top: 1px solid var(--line); padding: 14px 4px 4px; }
+  .starthemel:active { opacity: .7; }
+  .starthemel svg { flex: none; width: 84px; height: 84px; border-radius: 12px; background: #14304b; }
+  .starthemel .kop { font-family: var(--serif); font-size: 17px; line-height: 1.3; }
+  .starthemel .zin { margin-top: 3px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+  .starthemel .naar { color: var(--accent); font-weight: 600; white-space: nowrap; }
+
   /* Drie albums voor deze week: dezelfde dunne lijn en letters als het
      citaat en het kunstwerk, zodat het bij die rij hoort en niet bij de tegels. */
   .startalbums { border-top: 1px solid var(--line); padding: 14px 4px 4px; }
@@ -6240,6 +6250,9 @@ function tekenStart() {
   const kunst = startKunst();
   if (kunst) scherm.append(kunst);
 
+  const hemel = startOpkijken();
+  if (hemel) scherm.append(hemel);
+
   const luisteren = startLuisteren();
   if (luisteren) scherm.append(luisteren);
 
@@ -6359,6 +6372,37 @@ function startKunst() {
     ]),
   ]);
   return kaart;
+}
+
+/* Waar je vanavond naar kijkt, uit Opkijken, Gerts eigen app over de hemel.
+   De regel van vandaag komt klaar mee uit de briefing (zie `opkijken()` in
+   ophalen.py). Een tik opent Opkijken bij datzelfde beeld of die planeet.
+   Alleen uit een briefing van vandaag: Jupiter van gisteren staat vanavond
+   vast ook nog, maar een vallende sterrennacht niet. */
+function startOpkijken() {
+  const o = briefing && briefing.datum === vandaag() && briefing.opkijken;
+  if (!o || !o.kop || !/^https:\/\/opkijken\.netlify\.app\//.test(o.link || '')) return null;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('aria-hidden', 'true');
+  const teken = (soort, eig) => { const e = document.createElementNS('http://www.w3.org/2000/svg', soort);
+    for (const k in eig) e.setAttribute(k, eig[k]); svg.append(e); };
+  const f = o.figuur;
+  if (f && Array.isArray(f.p) && Array.isArray(f.l)) {
+    for (const [i, j] of f.l) if (f.p[i] && f.p[j]) teken('line', { x1: f.p[i][0], y1: f.p[i][1], x2: f.p[j][0], y2: f.p[j][1], stroke: '#f6a04d', 'stroke-width': 1.6 });
+    for (const [x, y, r] of f.p) teken('circle', { cx: x, cy: y, r, fill: '#fff6df' });
+  } else if (o.teken === 'zwerm') {
+    for (const [x, y, l] of [[72, 18, 34], [50, 30, 22], [84, 48, 26]]) teken('line', { x1: x, y1: y, x2: x - l, y2: y + l, stroke: '#fff6df', 'stroke-width': 2, 'stroke-linecap': 'round' });
+  } else {
+    const [kleur, r] = { Venus: ['#ffffff', 12], Jupiter: ['#ffe2ae', 17], Mars: ['#ff9a66', 11], Saturnus: ['#f3d78f', 13],
+      maan: ['#fdf3dc', 27], zon: ['#f6b04d', 27] }[o.teken] || ['#fff6df', 8];
+    teken('circle', { cx: 50, cy: 50, r, fill: kleur });
+    if (o.teken === 'Saturnus') teken('ellipse', { cx: 50, cy: 50, rx: 25, ry: 6, fill: 'none', stroke: '#dcc07c', 'stroke-width': 3, transform: 'rotate(-14 50 50)' });
+    if (o.teken === 'zon') teken('circle', { cx: 68, cy: 36, r: 25, fill: '#14304b' });
+  }
+  return el('a', { class: 'starthemel', href: o.link, target: '_blank', rel: 'noopener' }, [svg, el('div', null, [
+    el('div', { class: 'kop', tekst: o.kop }),
+    el('div', { class: 'zin' }, [document.createTextNode(o.zin + '  '), el('span', { class: 'naar', tekst: 'Opkijken \u203a' })]),
+  ])]);
 }
 
 /* Luisteren: de nieuwste AI Report, de drie albums van de week en je
