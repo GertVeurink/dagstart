@@ -3951,7 +3951,8 @@ function tekenVandaag() {
      Sinds 1 december 2026 is de volgorde daaronder Gerts eigen keuze: de
      ringen, dan de maandchallenge, dan Wegen, dan de taken. Wegen staat daar
      altijd, ook als het nog moet; dan in de warme kleur met "vandaag nog
-     niet". Daarvoor stond het dan bovenaan en de challenge onder de taken. */
+     niet". Daarvoor stond het dan bovenaan en de challenge onder de taken.
+     De taken zijn sinds 1 januari 2027 ook een regel die openklapt. */
   const afvalkaart = tekenAfval();
   const afvalDringt = afvalkaart && afvalkaart.dataset.dringt === '1';
   const meting = tekenMeting();
@@ -3966,7 +3967,7 @@ function tekenVandaag() {
   if (meting) doel.appendChild(gewogen
     ? klapRegel('meten', 'Wegen', metingKort(), meting)
     : klapRegel('meten', 'Wegen', 'vandaag nog niet', meting, true));
-  doel.appendChild(tekenTaken());
+  doel.appendChild(klapRegel('taken', 'Taken', takenKort(), tekenTaken()));
 
   if (afvalkaart && !afvalDringt) doel.appendChild(klapRegel('afval', 'Aan de weg', afvalKort(), afvalkaart));
 
@@ -4081,6 +4082,11 @@ function metingKort() {
   let buikDeze = false;
   for (const p of reeksVan('buik')) if (p[0] >= maandagVan(vandaag())) buikDeze = true;
   return nl(m.gewicht) + ' kg' + (buikDeze ? '' : ' · buik nog meten');
+}
+
+function takenKort() {
+  const n = takenVoorVandaag().length;
+  return n ? n + ' open' : 'niets open';
 }
 
 function afvalKort() {
